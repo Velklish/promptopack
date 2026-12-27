@@ -153,6 +153,7 @@ const hookInput: WorkspaceHookInput = {
   target: 'claude',
   enabled: true,
   hooks: [{ owner: 'example', event: 'SessionStart', command: 'example', timeout: 4 }],
+  preferences: { enabledPlugins: { 'sample@tools': false }, localMarketplaces: { tools: '/example/tools' } },
 };
 const verificationInput: WorkspaceHookVerificationInput = { ...hookInput, wanted: hookInput };
 const verification: WorkspaceHookVerification = verifyWorkspaceHookOwnership(verificationInput);

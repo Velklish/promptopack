@@ -6,9 +6,11 @@ export interface WorkspaceHookStateScope {
 export interface WorkspaceHookDiagnostic {
   readonly code: 'preference-conflict';
   readonly target: 'claude';
-  readonly field: 'enableProjectServers' | 'disabledSkills';
+  readonly field: keyof WorkspacePreferences;
 }
 export interface WorkspacePreferences {
   enableProjectServers?: boolean;
   disabledSkills?: readonly string[];
+  enabledPlugins?: Record<string, boolean>;
+  localMarketplaces?: Record<string, string>;
 }

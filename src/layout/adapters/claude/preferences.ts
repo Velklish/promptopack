@@ -7,12 +7,15 @@ type Dict = Record<string, unknown>;
 const dict = (v: unknown): v is Dict => !!v && typeof v === 'object' && !Array.isArray(v);
 const preferenceFields = {
   enableAllProjectMcpServers: 'enableProjectServers',
+  extraKnownMarketplaces: 'localMarketplaces',
+  enabledPlugins: 'enabledPlugins',
   skillOverrides: 'disabledSkills',
 } as const;
 const keys = Object.keys(preferenceFields) as (keyof typeof preferenceFields)[];
+const preferenceNames = new Set<string>(Object.values(preferenceFields));
 function fields(wanted: WorkspacePreferences) {
   const next: Dict = {};
-  if (Object.keys(wanted).some((k) => !['enableProjectServers', 'disabledSkills'].includes(k)))
+  if (Object.keys(wanted).some((k) => !preferenceNames.has(k)))
     throw new TypeError('Unknown project preference');
   if (
     wanted.disabledSkills !== undefined &&
@@ -23,6 +26,24 @@ function fields(wanted: WorkspacePreferences) {
     if (typeof wanted.enableProjectServers !== 'boolean')
       throw new TypeError('Invalid project server selection');
     next.enableAllProjectMcpServers = wanted.enableProjectServers;
+  }
+  if (wanted.localMarketplaces !== undefined) {
+    if (!dict(wanted.localMarketplaces)) throw new TypeError('Invalid local marketplaces');
+    next.extraKnownMarketplaces = Object.fromEntries(
+      Object.entries(wanted.localMarketplaces).map(([name, directory]) => {
+        if (!name || typeof directory !== 'string' || !path.isAbsolute(directory))
+          throw new TypeError('Invalid local marketplace');
+        return [name, { source: { source: 'directory', path: directory } }];
+      }),
+    );
+  }
+  if (wanted.enabledPlugins !== undefined) {
+    if (
+      !dict(wanted.enabledPlugins) ||
+      Object.values(wanted.enabledPlugins).some((v) => typeof v !== 'boolean')
+    )
+      throw new TypeError('Invalid plugin selection');
+    next.enabledPlugins = wanted.enabledPlugins;
   }
   if (wanted.disabledSkills)
     next.skillOverrides = Object.fromEntries(wanted.disabledSkills.map((k) => [k, 'off']));
