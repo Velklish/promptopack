@@ -1,0 +1,74 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.source.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - id: source
+        run: node scripts/release-source.mjs >> "$GITHUB_OUTPUT"
+      - name: Configure repository identity
+        run: |
+          git config --local user.name Velklish
+          git config --local user.email 51789837+Velklish@users.noreply.github.com
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install backslop gates
+      - name: Verify the exact release bytes
+        run: |
+          npm pack
+          file="promptopack-${GITHUB_REF_NAME#v}.tgz"
+          node scripts/audit-public.mjs --tarball "$file"
+          tar xOf "$file" package/production-lock.json | cmp production-lock.json -
+          sha256sum "$file" production-lock.json > SHA256SUMS
+          npm install --prefix "$RUNNER_TEMP/smoke" --ignore-scripts --no-audit --no-fund "$PWD/$file"
+          "$RUNNER_TEMP/smoke/node_modules/.bin/promptopack" --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            promptopack-*.tgz
+            production-lock.json
+            SHA256SUMS
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - run: sha256sum --check SHA256SUMS
+      - name: Publish stable release
+        if: needs.build.outputs.prerelease == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          fail_on_unmatched_files: true
+          files: |
+            promptopack-*.tgz
+            production-lock.json
+            SHA256SUMS
+      - name: Publish release candidate
+        if: needs.build.outputs.prerelease == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          make_latest: 'false'
+          fail_on_unmatched_files: true
+          files: |
+            promptopack-*.tgz
+            production-lock.json
+            SHA256SUMS

@@ -1,0 +1,18 @@
+# Glossary
+
+Normative terms for promptopack. A definition describes the implementation, is at most 280 characters, and has evidence: a path, identifier, or command. Mark missing evidence `[?]`. The `Retired terms` table is unconditional.
+
+## Terms
+
+| Term | Code | Definition | Evidence |
+|---|---|---|---|
+| Workspace plan | `prepareWorkspace` | A single-use preview of a complete target selection with staged file changes and a hook decision. | `src/delivery/workspace.ts` |
+| Manifest | `Manifest` | Per-target file hashes and MCP key ownership used to detect changes and retire outputs. | `src/delivery/manifest.ts` |
+| Participant | `TransactionParticipant` | Host callbacks that prepare, commit or undo source bindings under one operation ID. | `src/delivery/manifest.ts` |
+| Receipt | `verifyWorkspaceHookOwnership` | Evidence linking managed callbacks to their owners and recording released owners. | `src/hooks/workspace.ts` |
+| Exclude intent | `GitExcludeIntentV1` | A checkout identity, planned Git rules and the precise changes eligible for rollback. | `src/delivery/exclude-intent.ts` |
+
+## Retired terms
+
+| Do not use | Use | Why |
+|---|---|---|

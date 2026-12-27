@@ -1,0 +1,134 @@
+/// <reference types="node" preserve="true" />
+export { loadManifest, type Manifest, type TransactionParticipant } from './delivery/manifest.js';
+export { parseDeclaration } from './delivery/markdown.js';
+export {
+  applyWorkspace,
+  inspectRecovery,
+  prepareWorkspace,
+  recoverWorkspace,
+  type WorkspaceInput,
+} from './delivery/workspace.js';
+export type { WorkspaceParticipant } from './hooks/hook-operation.js';
+export {
+  machineHooks,
+  recoverMachineHooks,
+  type MachineHook,
+  type MachineHooksTrustPolicy,
+  type MachineInput,
+  type MachineModule,
+} from './hooks/machine.js';
+export type {
+  WorkspaceHookDiagnostic,
+  WorkspaceHookStateLocation,
+  WorkspaceHookStateScope,
+  WorkspacePreferences,
+} from './hooks/options.js';
+export { workspaceHookOutcome, type HookOutcome } from './hooks/outcome.js';
+export {
+  WorkspaceHookVerificationError,
+  type WorkspaceHookConflictCode,
+  type WorkspaceHookVerification,
+} from './hooks/verification.js';
+export {
+  applyPreparedWorkspaceHooks,
+  applyWorkspaceHooks,
+  inspectWorkspaceHookOperation,
+  inspectWorkspaceHookOwnership,
+  migrateWorkspaceHookState,
+  planWorkspaceHooks,
+  prepareWorkspaceHooks,
+  projectHookBatch,
+  type ProjectHooks,
+  recoverWorkspaceHooks,
+  verifyWorkspaceHookOwnership,
+  type WorkspaceHookVerificationInput,
+} from './hooks/workspace.js';
+export type {
+  PendingWorkspaceHooks,
+  PreparedWorkspaceHookResult,
+  PreparedWorkspaceHooks,
+  WorkspaceHook,
+  WorkspaceHookBatch,
+  WorkspaceHookBatchScope,
+  WorkspaceHookEvidence,
+  WorkspaceHookInput,
+  WorkspaceHookReconciliation,
+  WorkspaceHookReconciliationEvidence,
+  WorkspaceHookResolution,
+  WorkspaceHookResult,
+  WorkspaceHookScope,
+  WorkspaceHookStateMigration,
+} from './hooks/workspace.js';
+export type {
+  LayoutAdapterDescriptor,
+  LayoutAdapterRegistration,
+  LayoutAdapterRegistry,
+  LayoutAdapterRenderer,
+  LayoutAgentResetAddress,
+  LayoutTarget,
+  McpContext,
+  McpDocument,
+  McpRendering,
+} from './layout/adapter.js';
+export { prepareLayoutArtifacts, type LayoutArtifactStore } from './layout/artifacts.js';
+export { harnesses, startupDiagnostics, type HarnessDescriptor } from './layout/harnesses.js';
+export {
+  LayoutConflictError,
+  LayoutMcpError,
+  applyLayout,
+  parseLayout,
+  planLayout,
+  readLayoutState,
+} from './layout/plan.js';
+export type {
+  LayoutApplyOptions,
+  LayoutChangeSet,
+  LayoutDiagnostic,
+  LayoutFile,
+  LayoutInput,
+  LayoutMcpKeyAddress,
+  LayoutMcpPolicy,
+  LayoutNotice,
+  LayoutPlan,
+  LayoutResource,
+  LayoutResult,
+  LayoutRule,
+  LayoutState,
+} from './layout/plan.js';
+export {
+  planProjectMcp,
+  prepareMcp,
+  prepareSharedMcpPlan,
+  type McpPolicy,
+  type NormalizedMcpInput,
+} from './layout/prepared-mcp.js';
+export { createLayoutAdapterRegistry, layoutAdapterRegistry } from './layout/registry.js';
+export { bundledAssets } from './layout/resources.js';
+export {
+  SharedMcpLayoutError,
+  planSharedMcpLayout,
+  readSharedMcpState,
+  stageSharedMcpLayout,
+} from './layout/shared-mcp.js';
+export type {
+  SharedMcpChangeSet,
+  SharedMcpDiagnostic,
+  SharedMcpLayoutInput,
+  SharedMcpLayoutPlan,
+  SharedMcpPrevious,
+  SharedMcpState,
+} from './layout/shared-mcp.js';
+export { resolveActivation, type Activation, type SkillPolicy } from './layout/skill-activation.js';
+export type { SkillSelection } from './layout/skill-activation.js';
+export { SHARED_DIR, collectSharedDirs, collectSkills, parseFrontmatter } from './layout/skills.js';
+export type { Skill, SkillConflict, SkillSource } from './layout/skills.js';
+export { parseModels, subagentModels, type EffortLevels } from './layout/subagent-models.js';
+export { collectSubagents, parseAgentYaml } from './layout/subagents.js';
+export type { AgentDefinition, AgentSource } from './layout/subagents.js';
+export {
+  canAppendCodexMcpTable,
+  parseCodexMcpConfig,
+  readCodexUserMcp,
+  readJsonUserMcp,
+} from './layout/user-scope-mcp.js';
+export { grantCodexTrust, grantGrokTrust, type TrustOutcome } from './trust/codex.js';

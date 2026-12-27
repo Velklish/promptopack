@@ -1,0 +1,53 @@
+{
+  "name": "promptopack",
+  "version": "0.1.0",
+  "description": "Transactional layouts and command hooks for coding assistants",
+  "type": "module",
+  "author": "Velklish",
+  "license": "MIT",
+  "repository": "github:Velklish/promptopack",
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "promptopack": "bin/promptopack.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "assets",
+    "production-lock.json"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc --ignoreConfig --noEmit --strict --module NodeNext test/contract.mts",
+    "check:dist": "node scripts/check-dist.mjs",
+    "check:imports": "node scripts/check-imports.mjs",
+    "lock": "node scripts/production-lock.mjs --write",
+    "check:lock": "node scripts/production-lock.mjs",
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "test:mutations": "node test/hooks/mutation-probes.mjs",
+    "audit:pack": "node scripts/audit-pack.mjs",
+    "format": "prettier --write src test scripts",
+    "check:format": "prettier --check src test scripts"
+  },
+  "dependencies": {
+    "smol-toml": "1.9.0",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "acorn": "8.15.0",
+    "ajv": "8.20.0",
+    "backslop": "https://codeload.github.com/Velklish/backslop/tar.gz/refs/tags/v2.0.1",
+    "prettier": "3.6.2",
+    "tar": "7.5.16",
+    "typescript": "6.0.3"
+  }
+}
