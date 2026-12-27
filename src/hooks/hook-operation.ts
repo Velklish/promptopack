@@ -82,7 +82,8 @@ function* commit(
       (step) =>
         !step.files.length ||
         new Set(step.files).size !== step.files.length ||
-        step.files.some((f) => !scope.targets.includes(f)),
+        step.files.some((f) => !scope.targets.includes(f)) ||
+        step.retain?.some((f) => !step.files.includes(f)),
     )
   )
     throw new Error('Invalid external step scope');
@@ -98,6 +99,7 @@ function* commit(
   try {
     if (peer) {
       yield peer.stage(id);
+      scope.checkSource?.();
       scope.checkPreimages?.();
     }
     checkLatest(journal.targets);
@@ -131,10 +133,12 @@ function* commit(
         }),
       };
       save('pending');
+      scope.checkDirectories?.();
       if (!confirmed) throw new Error('External hook step failed');
     }
     if (writes) applyTargets(journal, () => save('pending'), anchor);
     if (peer?.beforeCommit) yield peer.beforeCommit(id);
+    scope.checkSource?.();
     scope.checkDirectories?.();
     if (!writes) scope.checkPreimages?.();
     checkSnapshots(journal.targets, 'after');
@@ -150,6 +154,7 @@ function* commit(
       throw new Error('Recovery scope mismatch');
     journal = parseHookJournal(JSON.stringify(persisted.journal), scope.targets);
     if (journal.phase !== 'staging') {
+      scope.checkDirectories?.();
       rollbackTargets(journal, () => save('pending'), anchor);
       save('aborted');
     }

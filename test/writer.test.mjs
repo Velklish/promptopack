@@ -5,12 +5,40 @@ import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { removeTemporarySnapshot, sha256, switchDirectoryBinding, writeAtomic } from '../dist/layout/fs.js';
+import { sha256, writeAtomic } from '../dist/layout/fs.js';
 import { Writer } from '../dist/layout/writer.js';
 import { scratch, put } from './fixtures.mjs';
-import { artifactLayout } from '../dist/layout/artifacts.js';
-import { createOutputWriter } from '../dist/layout/writer.js';
-import { planLayout, prepareLayoutArtifacts } from 'promptopack';
+import {
+  artifactGroup,
+  artifactLayout,
+  copyEntries,
+  createOutputWriter,
+  directoryLink,
+  isInside,
+  planLayout,
+  prepareLayoutArtifacts,
+  removeTemporarySnapshot,
+  sealSnapshot,
+  switchDirectoryBinding,
+} from 'promptopack';
+
+test('a host can group files and bind a sealed snapshot through the package root', (t) => {
+  const root = scratch(t);
+  const dir = path.join(root, 'snapshot');
+  const file = put(dir, 'example.md', 'content');
+  const [entry] = copyEntries(dir, 'docs');
+  assert.equal(artifactGroup(['docs'], entry.rel), 'docs');
+  sealSnapshot(dir);
+  try {
+    const link = path.join(root, 'current');
+    directoryLink(dir, link);
+    assert.equal(isInside(link, file), true);
+    assert.equal(fs.readFileSync(path.join(link, 'example.md'), 'utf8'), 'content');
+  } finally {
+    removeTemporarySnapshot(dir);
+  }
+  assert.equal(fs.existsSync(dir), false);
+});
 
 const nativePublication =
   process.platform === 'darwin' && process.arch === 'arm64' && !!process.getBuiltinModule('node:ffi');

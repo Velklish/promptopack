@@ -5,7 +5,13 @@ import { sha256 } from '../layout/fs.js';
 import { layoutAdapterRegistry } from '../layout/registry.js';
 import { format, isHookTarget, type HookFormat } from './format.js';
 import { inspectHookOwnership, prepareHookDocument, verifyHookDocument } from './hook-delivery.js';
-import { snapshot, UnsafeHookPathError } from './hook-journal.js';
+import {
+  checkHostPath,
+  snapshot,
+  UnsafeHookPathError,
+  type ExternalHookChange,
+  type TargetChange,
+} from './hook-journal.js';
 import {
   assertHookOperationIdle,
   commitHookOperation,
@@ -65,6 +71,12 @@ export interface WorkspaceHookBatch extends WorkspaceHookStateScope {
   accountHome?: string;
 }
 
+type HostPlan = (input: { root: string; local: string; changes: readonly TargetChange[] }) => {
+  changes: TargetChange[];
+  steps: ExternalHookChange[];
+  checkSource(): void;
+};
+
 export const commandTargets = layoutAdapterRegistry
   .list()
   .map(({ target }) => target)
@@ -106,6 +118,7 @@ export interface WorkspaceHookReconciliation {
 export interface WorkspaceHookBatchScope extends WorkspaceHookStateScope {
   targets: readonly LayoutTarget[];
   accountHome?: string;
+  hostPaths?: readonly string[];
   reconcile?: WorkspaceHookReconciliation;
 }
 
@@ -224,16 +237,16 @@ export function prepareSelection(input: WorkspaceHookInput, reconciling = false)
   }
   images.assertCurrent();
   return {
+    local,
     scope,
     changes,
-    checkPreimages: images.assertCurrent,
-    checkDirectories: images.assertDirectories,
+    images,
+    shifted,
     diagnostics: projection?.diagnostics ?? [],
-    result: { changed: changes.some((c) => c.before !== c.after), shifted },
   };
 }
 
-function prepare(input: WorkspaceHookInput | WorkspaceHookBatch) {
+function prepare(input: WorkspaceHookInput | WorkspaceHookBatch, optionalHostPlan?: HostPlan) {
   if (!input || typeof input !== 'object') throw new TypeError('Invalid workspace hook input');
   const batch = 'selections' in input ? input : undefined;
   if (
@@ -260,25 +273,43 @@ function prepare(input: WorkspaceHookInput | WorkspaceHookBatch) {
   const plans = [...selections]
     .sort((a, b) => a.target.localeCompare(b.target))
     .map((selection) => prepareSelection(selection));
+  const { local, scope: first } = plans[0];
   const changes = plans.flatMap((p) => p.changes);
-  const scope = accountScope(
-    {
-      ...plans[0].scope,
-      targets: changes.map((row) => row.file),
-      checkDirectories: () => plans.forEach((p) => p.checkDirectories()),
-      checkPreimages: () => plans.forEach((p) => p.checkPreimages()),
-    },
-    account,
-  );
+  const preimages = plans.map((p) => p.images);
+  const host = optionalHostPlan?.({ root: first.root, local, changes: structuredClone(changes) });
+  const steps =
+    host?.steps.map((step) => ({
+      files: [...step.files],
+      retain: step.retain && [...step.retain],
+      run: step.run.bind(step),
+      verify: step.verify.bind(step),
+      verifyFailure: step.verifyFailure?.bind(step),
+    })) ?? [];
+  for (const { file, before, after } of host?.changes ?? []) {
+    const check = () => checkHostPath(first.root, account, file);
+    const base = check();
+    const images = hookPreimages(base, base, [file], check);
+    if (images.bytes[0] !== before) throw new WorkspaceHookVerificationError('stale-snapshot');
+    changes.push({ file, before, after });
+    preimages.push(images);
+  }
+  const scope = {
+    ...accountScope(first, account),
+    targets: changes.map((row) => row.file),
+    checkSource: host?.checkSource.bind(host),
+    checkDirectories: () => preimages.forEach((images) => images.assertDirectories()),
+    checkPreimages: () => preimages.forEach((images) => images.assertCurrent()),
+  };
   assertHookOperationIdle(scope);
   const diagnostics = plans.flatMap((p) => p.diagnostics);
   return {
     changes,
+    steps,
     scope,
     account,
     result: {
-      changed: plans.some((p) => p.result.changed),
-      shifted: plans.some((p) => p.result.shifted),
+      changed: steps.length > 0 || changes.some((row) => row.before !== row.after),
+      shifted: plans.some((p) => p.shifted),
       ...(diagnostics.length ? { diagnostics } : {}),
     },
   };
@@ -318,8 +349,11 @@ export interface PreparedWorkspaceHookResult extends WorkspaceHookResult {}
 
 const plans = new WeakMap<PreparedWorkspaceHooks, ReturnType<typeof prepare>>();
 
-export function prepareWorkspaceHooks(input: WorkspaceHookInput | WorkspaceHookBatch): PreparedWorkspaceHooks {
-  const state = prepare(input);
+export function prepareWorkspaceHooks(
+  input: WorkspaceHookInput | WorkspaceHookBatch,
+  optionalHostPlan?: HostPlan,
+): PreparedWorkspaceHooks {
+  const state = prepare(input, optionalHostPlan);
   const token = Object.freeze({ ...state.result }) as PreparedWorkspaceHooks;
   plans.set(token, state);
   return token;
@@ -337,7 +371,7 @@ export async function applyPreparedWorkspaceHooks(
   if (!plan) throw new Error('Expected an unused prepared workspace hook plan');
   plans.delete(token);
   await withAccountLock(plan.account, plan.scope, () =>
-    commitWithParticipant(plan.scope, plan.changes, [], participant),
+    commitWithParticipant(plan.scope, plan.changes, plan.steps, participant),
   );
   return plan.result;
 }

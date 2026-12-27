@@ -15,8 +15,12 @@ import {
   type WorkspaceHookVerification,
   type WorkspaceHookConflictCode,
   planWorkspaceHooks,
+  prepareWorkspaceHooks,
   applyWorkspaceHooks,
   recoverWorkspaceHooks,
+  snapshot,
+  type ExternalHookChange,
+  type TargetChange,
   type WorkspaceHookDiagnostic,
   type WorkspaceHookInput,
   type WorkspaceHookResult,
@@ -39,22 +43,63 @@ import {
   type McpRendering,
 } from 'promptopack';
 import {
+  artifactGroup,
   artifactLayout,
+  copyEntries,
+  createOutputWriter,
+  directoryLink,
+  isInside,
+  removeTemporarySnapshot,
+  sealSnapshot,
+  switchDirectoryBinding,
+  collectServers,
+  readServerMap,
+  sameServerConfig,
+  substituteValues,
+  writeToolKey,
+  writeToolRecord,
   type ArtifactLayout,
-  type LayoutArtifactEntry,
+  type CopyEntry,
   type LayoutArtifactIdentity,
-  type LayoutArtifactRejection,
   type LayoutArtifactStore,
+  type LayoutArtifactStoreIdentity,
   type LayoutArtifactVerification,
-} from '../dist/layout/artifacts.js';
-import type { Artifacts as OutputArtifacts, Staged as StagedOutput } from '../dist/layout/writer.js';
+  type OutputArtifacts,
+  type OutputMutations,
+  type OutputWriter,
+  type StagedOutput,
+  type WriterMessages,
+} from 'promptopack';
 
+import {
+  NAME_ONLY_PLACEHOLDER,
+  SKILL_HINT_MAX_CHARS,
+  activationOwners,
+  grokHome,
+  isSkillHint,
+  metadataPolicy,
+  renderedSkillFiles,
+  resolveActivation,
+  skillTree,
+  sourceAutoOnly,
+  sourceExplicit,
+  type ActivationLock,
+} from 'promptopack';
+
+const skillPolicy = metadataPolicy(undefined, 'sample');
+const lock: ActivationLock | undefined = resolveActivation(skillPolicy, false).activationLocked;
+const hint = isSkillHint(skillPolicy.hint) ? skillPolicy.hint : NAME_ONLY_PLACEHOLDER;
+const files: Map<string, string> = renderedSkillFiles('/example', 'name-only', { codex: true, hint });
+const tree: [string, string, number][] | null = skillTree('/example', 'source');
+void [activationOwners, sourceAutoOnly, sourceExplicit, SKILL_HINT_MAX_CHARS, grokHome, lock, files, tree];
+
+const trustedArtifacts: LayoutArtifactStoreIdentity = { path: '/example/artifacts', dev: '1', ino: '2' };
 const artifactStore: LayoutArtifactStore = {
   root: '/example',
   artifacts: '/example/artifacts',
   renderer: '1',
-  trustedArtifacts: { path: '/example/artifacts', dev: '1', ino: '2' },
-  reject(reason: LayoutArtifactRejection) {
+  trustedArtifacts,
+  reject(reason) {
     throw new Error(reason);
   },
 };
@@ -62,12 +107,20 @@ const artifacts: ArtifactLayout = artifactLayout(['example'], artifactStore);
 // @ts-expect-error The consumer must pass its previously confirmed physical artifact directory.
 artifactLayout(['example'], { root: '/example', artifacts: '/example/artifacts', renderer: '1' });
 const writerArtifacts: OutputArtifacts = artifacts;
-void writerArtifacts;
+const output = (text: WriterMessages, mutations: OutputMutations) => {
+  const writer: OutputWriter = createOutputWriter(
+    '/example',
+    { files: {} },
+    { artifacts: writerArtifacts, text },
+  );
+  const files: Iterable<CopyEntry> = copyEntries(writer.root, 'example');
+  for (const file of files) artifactGroup(['example'], file.rel);
+  return writerArtifacts.commit(writer.root, writer.staged, { files: {} }, mutations);
+};
+void [output, directoryLink, isInside, removeTemporarySnapshot, sealSnapshot, switchDirectoryBinding];
+void [collectServers, readServerMap, sameServerConfig, substituteValues, writeToolKey, writeToolRecord];
 const plannedEntries = (staged: readonly StagedOutput[]) => {
-  const entries: readonly LayoutArtifactEntry[] = [
-    ...staged,
-    { rel: 'example/file', newHash: 'expected', buf: 'bytes' },
-  ];
+  const entries = [...staged, { rel: 'example/file', newHash: 'expected', buf: 'bytes' }];
   const identity: LayoutArtifactIdentity | null = artifacts.identify('example', entries);
   if (!identity) return;
   const verified: LayoutArtifactVerification = artifacts.verifyPublished('example', entries, identity.target);
@@ -120,6 +173,16 @@ const hookResult: WorkspaceHookResult = planWorkspaceHooks(hookInput);
 const hookDiagnostics: readonly WorkspaceHookDiagnostic[] | undefined = hookResult.diagnostics;
 void hookDiagnostics;
 applyWorkspaceHooks({ root: hookInput.root, selections: [hookInput] });
+prepareWorkspaceHooks({ root: hookInput.root, selections: [hookInput] }, ({ root, local, changes }) => {
+  const file = local + '/host.json';
+  const change: TargetChange = { file, before: snapshot(file), after: root };
+  const step: ExternalHookChange = {
+    files: [changes[0].file],
+    run: () => 0,
+    verify: (before, after, exit) => exit === 0 && before[0] === after[0],
+  };
+  return { changes: [change], steps: [step], checkSource() {} };
+});
 recoverWorkspaceHooks({ root: hookInput.root, targets: ['cursor', 'codex'] });
 // @ts-expect-error Ownership paths are internal.
 applyWorkspaceHooks({ ...hookInput, state: '/override' });

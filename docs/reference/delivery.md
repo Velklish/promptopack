@@ -1,6 +1,6 @@
 # Delivery
 
-The [package guide](../../README.md) shows the default workspace flow. The package root exports the host interfaces. The writer, temporary paths, Git marker operations, copy receipts and journal readers are private.
+The [package guide](../../README.md) shows the default workspace flow. The package root exports the host interfaces, including `createOutputWriter`, `artifactLayout`, directory bindings, MCP and skill policy helpers. The concrete writer, Git marker operations and journal parser stay private.
 
 | Contract | Implementation | Evidence |
 |---|---|---|
@@ -15,5 +15,9 @@ The [package guide](../../README.md) shows the default workspace flow. The packa
 Pass normalized server definitions to `prepareMcp`. The host supplies the CLI prefix, secret prefix, local server policy and any per-reader approvals. Pass client effort labels to `parseModels` or `subagentModels`. Supply module ownership metadata and required skill names through `selection`. The package does not discover modules or choose which providers to trust.
 
 For project hooks, use `projectHookBatch` to select the workspace receipt location. `verifyWorkspaceHookOwnership` reports conflicts and returns a stale-snapshot check for verified results. `machineHooks` accepts modules with only `name` and `machineHooks`. Each entry names `claude-code`, `codex` or `cursor` in `agent`, plus `owner`, `event`, `command` and optional `matcher` and `timeout`. Owners become `module:owner`. Release and restore lists use these names per agent. A host must verify source provenance and permissions under its account lock, including any platform-specific access checks. The runner rechecks authorization before confirmation.
+
+For a [host transaction](../../test/hooks/host-plan.test.mjs), call `prepareWorkspaceHooks(batch, hostPlan)`. The callback receives the physical workspace `root`, the hook state directory `local` and a copy of the planned `changes`. Return only additional `changes`, the external `steps` and a synchronous `checkSource()`. Each step may name only files in the combined plan. Use `snapshot(file)` for the original bytes and `retain` for verified step outputs that should survive publication.
+
+Use absolute physical paths under the workspace or the batch's explicit `accountHome`. On POSIX, the current user must own host files and directories and only that user may have write permission. `applyPreparedWorkspaceHooks` checks the source after the participant stages and again before commit. To recover, pass the same participant and the additional file paths in their original order as `hostPaths` to `recoverWorkspaceHooks`.
 
 When the staging helper prepares multiple hook files together, the journal records the whole batch before the first rename. [Restart tests](../../test/hooks/hook-operation.test.mjs) check that recovery removes every recorded staging directory. See the [publication decision](../adr/adr-002-publication.md) for the crash boundary.

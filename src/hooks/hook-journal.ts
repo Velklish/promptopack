@@ -1,4 +1,4 @@
-import { rmdirSync, unlinkSync } from 'node:fs';
+import { lstatSync, rmdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { sha256 } from '../layout/fs.js';
 import {
@@ -22,6 +22,7 @@ import {
   recordImage,
   same,
   stagingRequest,
+  UnsafeHookPathError,
   type Journal,
   type JournalTarget,
   type PhysicalImages,
@@ -38,6 +39,24 @@ export {
   UnsafeHookPathError,
 } from './target-image.js';
 export type { Journal, TargetChange } from './target-image.js';
+export type { ExternalHookChange } from './hook-operation.js';
+
+export function checkHostPath(root: string, accountHome: string | undefined, file: string) {
+  const base = [root, accountHome].find((dir) => dir && file.startsWith(path.join(dir, path.sep)));
+  if (!base || path.resolve(file) !== file) throw new UnsafeHookPathError('Unsafe host hook path');
+  let current = base;
+  for (const part of ['', ...path.relative(base, file).split(path.sep)]) {
+    current = path.join(current, part);
+    const stat = lstatSync(current, { throwIfNoEntry: false });
+    if (!stat) break;
+    if (
+      (current === file ? !stat.isFile() || stat.nlink !== 1 : !stat.isDirectory()) ||
+      (process.platform !== 'win32' && (stat.uid !== process.getuid?.() || (stat.mode & 0o022) !== 0))
+    )
+      throw new UnsafeHookPathError('Unsafe host hook path');
+  }
+  return base;
+}
 
 // The released journal still owns the recovery decision until this compact v2
 // checkpoint is published. Only the desired bytes need a durable staging slot.

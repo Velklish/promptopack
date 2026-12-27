@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { LayoutTarget } from '../layout/adapter.js';
 import { sha256 } from '../layout/fs.js';
 import { confirmedHookIntents, prepareHookDocument } from './hook-delivery.js';
-import { snapshot, type TargetChange } from './hook-journal.js';
+import { checkHostPath, snapshot, type TargetChange } from './hook-journal.js';
 import {
   findHookOperation,
   inspectOrphanedHookOperation,
@@ -247,6 +247,13 @@ export function recoverWorkspaceHooks(
     return reconcileWorkspaceHooks(input, account, participant);
   if (account) inspectWorkspaceHookOperation({ ...input, accountHome: account });
   const { scope } = recoveryContext(input, 'targets' in input ? input.targets : [input.target], account);
+  if ('targets' in input && input.hostPaths?.length) {
+    if (!participant) throw new Error('Host paths require the original transaction participant');
+    for (const file of input.hostPaths) {
+      checkHostPath(scope.root, account, file);
+      scope.targets.push(file);
+    }
+  }
   if (participant) return withAccountLock(account, scope, () => recoverWithParticipant(scope, participant));
   withAccountLock(account, scope, () => recoverHookOperation(scope));
 }

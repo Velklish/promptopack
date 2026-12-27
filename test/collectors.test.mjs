@@ -2,10 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { planLayout } from 'promptopack';
 import { input, scratch, put } from './fixtures.mjs';
-import { collectSkills, collectSharedDirs } from 'promptopack';
-import { collectServers, sameServerConfig, writeToolKey, writeToolRecord } from '../dist/layout/mcp.js';
+import {
+  collectServers,
+  collectSharedDirs,
+  collectSkills,
+  planLayout,
+  readServerMap,
+  sameServerConfig,
+  substituteValues,
+  writeToolKey,
+  writeToolRecord,
+} from 'promptopack';
 import { collectSubagents, yamlValue } from '../dist/layout/subagents.js';
 import { parse } from 'yaml';
 const entry = (root, name) => ({
@@ -110,6 +118,14 @@ test('server map comparison, soft failures and source attribution', (t) => {
   assert.equal(sameServerConfig({ a: ['a', 'b'] }, { a: ['b', 'a'] }), false);
   assert.equal(sameServerConfig({ a: 1 }, {}), false);
   assert.equal(sameServerConfig({ a: 1 }, { a: 2 }), false);
+});
+
+test('a host can read and substitute server values before collection', (t) => {
+  const file = put(scratch(t), 'servers.json', '{"tool":{"command":"${BIN}"}}');
+  const { servers } = collectServers([{ file, label: 'local' }], {
+    read: (source) => substituteValues(readServerMap(source), { BIN: 'node' }),
+  });
+  assert.deepEqual(servers, { tool: { command: 'node' } });
 });
 
 test('write-tool definitions require a source and compare the set of classified tools', () => {

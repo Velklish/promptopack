@@ -8,6 +8,7 @@ export {
   recoverWorkspace,
   type WorkspaceInput,
 } from './delivery/workspace.js';
+export { snapshot, type ExternalHookChange, type TargetChange } from './hooks/hook-journal.js';
 export type { WorkspaceParticipant } from './hooks/hook-operation.js';
 export {
   machineHooks,
@@ -70,8 +71,32 @@ export type {
   McpDocument,
   McpRendering,
 } from './layout/adapter.js';
-export { prepareLayoutArtifacts, type LayoutArtifactStore } from './layout/artifacts.js';
+export {
+  artifactGroup,
+  artifactLayout,
+  prepareLayoutArtifacts,
+  type ArtifactLayout,
+  type LayoutArtifactIdentity,
+  type LayoutArtifactStore,
+  type LayoutArtifactStoreIdentity,
+  type LayoutArtifactVerification,
+} from './layout/artifacts.js';
+export {
+  directoryLink,
+  isInside,
+  removeTemporarySnapshot,
+  sealSnapshot,
+  switchDirectoryBinding,
+} from './layout/fs.js';
 export { harnesses, startupDiagnostics, type HarnessDescriptor } from './layout/harnesses.js';
+export {
+  collectServers,
+  readServerMap,
+  sameServerConfig,
+  substituteValues,
+  writeToolKey,
+  writeToolRecord,
+} from './layout/mcp.js';
 export {
   LayoutConflictError,
   LayoutMcpError,
@@ -118,8 +143,22 @@ export type {
   SharedMcpPrevious,
   SharedMcpState,
 } from './layout/shared-mcp.js';
-export { resolveActivation, type Activation, type SkillPolicy } from './layout/skill-activation.js';
-export type { SkillSelection } from './layout/skill-activation.js';
+export {
+  NAME_ONLY_PLACEHOLDER,
+  SKILL_HINT_MAX_CHARS,
+  activationOwners,
+  isSkillHint,
+  metadataPolicy,
+  renderedSkillFiles,
+  resolveActivation,
+  sourceAutoOnly,
+  sourceExplicit,
+  type Activation,
+  type ActivationLock,
+  type SkillPolicy,
+  type SkillSelection,
+} from './layout/skill-activation.js';
+export { skillTree } from './layout/skill-tree.js';
 export { SHARED_DIR, collectSharedDirs, collectSkills, parseFrontmatter } from './layout/skills.js';
 export type { Skill, SkillConflict, SkillSource } from './layout/skills.js';
 export { parseModels, subagentModels, type EffortLevels } from './layout/subagent-models.js';
@@ -131,4 +170,15 @@ export {
   readCodexUserMcp,
   readJsonUserMcp,
 } from './layout/user-scope-mcp.js';
+export {
+  copyEntries,
+  createOutputWriter,
+  type Artifacts as OutputArtifacts,
+  type CopyEntry,
+  type OutputMutations,
+  type OutputWriter,
+  type Staged as StagedOutput,
+  type WriterMessages,
+} from './layout/writer.js';
 export { grantCodexTrust, grantGrokTrust, type TrustOutcome } from './trust/codex.js';
+export { grokHome } from './trust/grok.js';
