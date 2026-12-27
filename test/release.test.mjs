@@ -1,9 +1,34 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { gzip } from 'pako';
+import { normalizeGzip } from '../scripts/pack-release.mjs';
 import { productionLock } from '../scripts/production-lock.mjs';
 import { releaseChannel } from '../scripts/release-source.mjs';
+import { scratch } from './fixtures.mjs';
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
+
+test('release gzip preserves the tar stream and normalizes different encodings to identical bytes', (t) => {
+  const file = path.join(scratch(t), 'package.tgz');
+  const stream = Buffer.from('package/dist/index.js\0'.repeat(1024));
+  const fast = gzipSync(stream, { level: 1 });
+  fast[9] = 3;
+  const dense = gzipSync(stream, { level: 9 });
+  assert.notDeepEqual(fast.subarray(10), dense.subarray(10));
+
+  const normalized = (bytes) => {
+    writeFileSync(file, bytes);
+    normalizeGzip(file, gzip);
+    return readFileSync(file);
+  };
+  const result = normalized(fast);
+  assert.deepEqual(result, normalized(dense));
+  assert.equal(result[9], 255);
+  assert.deepEqual(gunzipSync(result), stream);
+});
+
 test('only candidates can come from release branches', () => {
   const main = ['refs/remotes/origin/main'],
     rc = ['refs/remotes/origin/rc/next'];

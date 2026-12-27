@@ -4,6 +4,8 @@ Install with `npm ci --ignore-scripts`. For local hooks, set `git config --local
 
 Run `npx --no-install backslop gates` to check documentation, formatting, build, types, import boundaries, clean distribution, production lock, tests, mutations, tracked text, packed bytes and history. `npm run lock` regenerates the runtime-only lock from exact leaf dependency pins. Check the lock diff before committing it.
 
+After building, run `node scripts/pack-release.mjs --pack-destination DIR --json` to reproduce the release archive. The [packer](../../scripts/pack-release.mjs) preserves the tar stream from `npm pack --ignore-scripts`, compresses it with the pinned pako at level 9 and sets the gzip OS byte to 255. The reported size and SHA-512 integrity cover the final archive. Both `npm run audit:pack` and the release workflow use this packer.
+
 | Surface | Command | Scope |
 |---|---|---|
 | Source | `node scripts/audit-public.mjs --staged` or no option | Git index blobs or tracked working files |

@@ -8,7 +8,6 @@ import {
   stageImage,
   stageImages,
   type PublicationWorkspace,
-  type StagingProof,
 } from './protected-rename.js';
 import {
   ancestor,
@@ -80,13 +79,18 @@ export function upgradeLegacyTargets(
   return targets.map((t) => t.row);
 }
 
+function assertUnchanged(row: JournalTarget, source: ReturnType<typeof readHookImage>) {
+  const confirmed = currentImage(row);
+  if (confirmed.id !== source.id || confirmed.bytes !== source.bytes)
+    throw new Error('Protected target changed');
+}
+
 function writeTarget(
   row: JournalTarget,
   direction: 'before' | 'after',
   checkpoint: (() => void) | undefined,
   check: (image: ReturnType<typeof readHookImage>) => void,
   workspace?: PublicationWorkspace,
-  batch?: { proof: StagingProof; source: ReturnType<typeof readHookImage> },
 ) {
   assertProtectedVolume([row.file]);
   const source = currentImage(row);
@@ -97,16 +101,9 @@ function writeTarget(
     row.physical ?? ({ before: source.id, observed: [], ancestor: ancestor(row.file) } as PhysicalImages);
   const record = direction === 'after' ? 'forward' : 'undo';
   if (!p[record]) {
-    if (batch && (source.id !== batch.source.id || source.bytes !== batch.source.bytes))
-      throw new Error('Protected target changed');
-    let staged = batch?.proof;
-    if (!staged) {
-      const request = stagingRequest(row, p, value);
-      staged = stageImage(request.parent, request.ancestor, workspace, request.value, request.mode);
-    }
-    const confirmed = currentImage(row);
-    if (confirmed.id !== source.id || confirmed.bytes !== source.bytes)
-      throw new Error('Protected target changed');
+    const request = stagingRequest(row, p, value);
+    const staged = stageImage(request.parent, request.ancestor, workspace, request.value, request.mode);
+    assertUnchanged(row, source);
     recordImage(p, direction, source, staged);
     if (row.physical) {
       if (!checkpoint) throw new Error('Missing publication checkpoint');
@@ -143,26 +140,28 @@ function writeTargets(
   workspace?: PublicationWorkspace,
 ) {
   if (!rows.length) return;
-  const batch = new Map<JournalTarget, { proof: StagingProof; source: ReturnType<typeof readHookImage> }>();
-  const record = direction === 'after' ? 'forward' : 'undo';
-  if ((workspace?.helper ?? qualifyStagingHelper()).mode === 'helper') {
-    const jobs = rows
-      .filter((row) => !row.physical?.[record])
-      .map((row) => {
-        assertProtectedVolume([row.file]);
-        const source = currentImage(row);
-        check(row, source);
-        const physical = row.physical ?? { before: source.id, observed: [], ancestor: ancestor(row.file) };
-        return { row, source, request: stagingRequest(row, physical, row[direction]) };
-      });
+  if (checkpoint && (workspace?.helper ?? qualifyStagingHelper()).mode === 'helper') {
+    const record = direction === 'after' ? 'forward' : 'undo';
+    const jobs = rows.flatMap((row) => {
+      const { physical } = row;
+      if (!physical || physical[record]) return [];
+      assertProtectedVolume([row.file]);
+      const source = currentImage(row);
+      check(row, source);
+      return [{ row, physical, source, request: stagingRequest(row, physical, row[direction]) }];
+    });
     const proofs = stageImages(
       jobs.map((job) => job.request),
       workspace,
     );
-    for (const [index, { row, source }] of jobs.entries()) batch.set(row, { proof: proofs[index], source });
+    // The helper creates every slot up front. A restart after the first rename must recover all of them.
+    for (const [index, { row, physical, source }] of jobs.entries()) {
+      assertUnchanged(row, source);
+      recordImage(physical, direction, source, proofs[index]);
+    }
+    if (jobs.length) checkpoint();
   }
-  for (const row of rows)
-    writeTarget(row, direction, checkpoint, (image) => check(row, image), workspace, batch.get(row));
+  for (const row of rows) writeTarget(row, direction, checkpoint, (image) => check(row, image), workspace);
 }
 
 export function checkJournalTemporaries(journal: Journal, terminal = false) {

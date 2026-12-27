@@ -13,6 +13,7 @@ import {
   reconcileOrphanedHookOperation,
   recoverHookOperation,
 } from '../../dist/hooks/hook-operation.js';
+import { qualifyStagingHelper } from '../../dist/hooks/protected-rename.js';
 
 function fixture(root) {
   const directory = path.join(root, 'journal');
@@ -79,7 +80,10 @@ if (child === '--child') {
   } finally {
     fs.rmSync(nativeRoot, { recursive: true, force: true });
   }
-  for (const boundary of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+  // The helper checkpoints both staged files together. In-process staging records one at a time.
+  const committedAt = qualifyStagingHelper().mode === 'helper' ? 7 : 8;
+  const clearedAt = committedAt + 2;
+  for (let boundary = 1; boundary <= clearedAt; boundary++) {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hook-operation-')));
     try {
       const scope = fixture(root);
@@ -89,7 +93,7 @@ if (child === '--child') {
         }).status,
         73,
       );
-      if (boundary < 10) {
+      if (boundary < clearedAt) {
         requirePendingRefusal(scope);
         assert.throws(
           () => recoverHookOperation({ ...scope, targets: [...scope.targets].reverse() }),
@@ -97,7 +101,7 @@ if (child === '--child') {
         );
         recoverHookOperation(scope);
       } else assert.equal(findHookOperation(scope.directory, scope.pointers), null);
-      for (const file of scope.targets) assert.equal(fs.existsSync(file), boundary >= 8);
+      for (const file of scope.targets) assert.equal(fs.existsSync(file), boundary >= committedAt);
       assert.equal(fs.existsSync(scope.pointers[0]), false);
       assert.equal(fs.existsSync(path.join(scope.directory, 'pending.json')), false);
       assert.deepEqual(

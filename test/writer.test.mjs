@@ -1056,6 +1056,7 @@ test('portable artifact publication publishes, seals, and reuses snapshots witho
     import fs from 'node:fs';
     import { createHash } from 'node:crypto';
     import path from 'node:path';
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
     Object.defineProperty(process, 'arch', { value: 'x64' });
     const { artifactLayout } = await import('./dist/layout/artifacts.js');
     const options = JSON.parse(process.argv[1]);
@@ -1166,6 +1167,7 @@ test('portable validatePublishedBinding rejects concurrent snapshot removal as m
     import fs from 'node:fs';
     import path from 'node:path';
     import { syncBuiltinESMExports } from 'node:module';
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
     Object.defineProperty(process, 'arch', { value: 'x64' });
     const { artifactLayout } = await import('./dist/layout/artifacts.js');
     const {createOutputWriter} = await import('./dist/layout/writer.js');

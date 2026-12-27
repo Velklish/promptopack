@@ -56,7 +56,9 @@ const exercise = `
     const {targets} = JSON.parse(fs.readFileSync(journal,'utf8')).journal;
     assert.equal(targets.find(row=>row.file === file).physical.forward.directory,
       path.basename(path.dirname(file === to ? from : to)));
-    assert.equal(targets.filter(row=>row.physical.forward).length,++published);
+    published++;
+    // Recovery must know every directory already created by the staging helper.
+    assert.equal(targets.filter(row=>row.physical.forward).length, native ? published : targets.length);
   }});
   function calls(batches, sizes = []) {
     assert.equal(counts.batch,native ? 0 : batches);
@@ -72,8 +74,6 @@ const exercise = `
   checkingCreate = false;
   assert.match(fs.readFileSync(document,'utf8'),/first/);
   const create = calls(1,[4]);
-  // The checkpoint observer above checks one row at a time in the first
-  // phase, even when the helper has already staged all four destinations.
   assert.equal(published,4);
   const peer = {id:'batch',async stage(){},async finish(){}};
   await applyPreparedWorkspaceHooks(prepareWorkspaceHooks(update('second')),peer);

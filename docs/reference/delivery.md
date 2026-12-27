@@ -16,4 +16,4 @@ Pass normalized server definitions to `prepareMcp`. The host supplies the CLI pr
 
 For project hooks, use `projectHookBatch` to select the workspace receipt location. `verifyWorkspaceHookOwnership` reports conflicts and returns a stale-snapshot check for verified results. `machineHooks` accepts modules with only `name` and `machineHooks`. Each entry names `claude-code`, `codex` or `cursor` in `agent`, plus `owner`, `event`, `command` and optional `matcher` and `timeout`. Owners become `module:owner`. Release and restore lists use these names per agent. A host must verify source provenance and permissions under its account lock, including any platform-specific access checks. The runner rechecks authorization before confirmation.
 
-See the [publication decision](../adr/adr-002-publication.md) for the crash boundary.
+When the staging helper prepares multiple hook files together, the journal records the whole batch before the first rename. [Restart tests](../../test/hooks/hook-operation.test.mjs) check that recovery removes every recorded staging directory. See the [publication decision](../adr/adr-002-publication.md) for the crash boundary.

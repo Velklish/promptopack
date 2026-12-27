@@ -246,21 +246,24 @@ test('a volume missing exchange support refuses before either account or workspa
   const output = child(
     `
     import assert from 'node:assert/strict';
-    import {applyWorkspaceHooks} from 'promptopack';
-    const get=process.getBuiltinModule;
-    process.getBuiltinModule=name=>{
-      const mod=get(name);
-      if(name!=='node:ffi')return mod;
-      return {...mod,dlopen(...args){
-        const lib=mod.dlopen(...args);
-        return {...lib,functions:{...lib.functions,getattrlist(p,a,reply,...rest){
-          const rc=lib.functions.getattrlist(p,a,reply,...rest);
-          reply.writeUInt32LE(reply.readUInt32LE(8)&~0x40000,8);
-          return rc;
-        }}};
-      }};
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    Object.defineProperty(process, 'arch', { value: 'arm64' });
+    const { applyWorkspaceHooks } = await import('promptopack');
+    let checked = false;
+    function getattrlist(_path, _attributes, reply) {
+      checked = true;
+      reply.writeUInt32LE(reply.length);
+      reply.writeUInt32LE(0x80000, 8); // Exclusive rename, no exchange.
+      reply.writeUInt32LE(0xc0000, 24); // Both capability bits are valid.
+      return 0;
+    }
+    const getBuiltin = process.getBuiltinModule;
+    process.getBuiltinModule = (name) => {
+      if (name !== 'node:ffi') return getBuiltin(name);
+      return { dlopen: () => ({ functions: { getattrlist } }) };
     };
-    assert.throws(()=>applyWorkspaceHooks(JSON.parse(process.argv[1])),/Protected hook publication unavailable/);
+    assert.throws(() => applyWorkspaceHooks(JSON.parse(process.argv[1])), /Protected hook publication unavailable/);
+    assert.equal(checked, true);
   `,
     JSON.stringify({
       root,
@@ -769,6 +772,7 @@ test('portable fallback supports create, replace, delete, conflict refusal and r
     import assert from 'node:assert/strict';
     import fs from 'node:fs';
     import path from 'node:path';
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
     Object.defineProperty(process, 'arch', { value: 'x64' });
     const { applyWorkspaceHooks, prepareWorkspaceHooks, applyPreparedWorkspaceHooks, recoverWorkspaceHooks } = await import('promptopack');
     const input = JSON.parse(process.argv[1]);

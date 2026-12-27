@@ -28,7 +28,7 @@ jobs:
       - run: npx --no-install backslop gates
       - name: Verify the exact release bytes
         run: |
-          npm pack
+          node scripts/pack-release.mjs
           file="promptopack-${GITHUB_REF_NAME#v}.tgz"
           node scripts/audit-public.mjs --tarball "$file"
           tar xOf "$file" package/production-lock.json | cmp production-lock.json -
