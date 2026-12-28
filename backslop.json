@@ -12,9 +12,9 @@
     "npm run check:lock",
     "npm test",
     "npm run test:mutations",
-    "node scripts/audit-public.mjs",
+    "node scripts/audit-public.mts",
     "npm run audit:pack",
-    "node scripts/audit-public.mjs --history"
+    "node scripts/audit-public.mts --history"
   ],
   "version": "2.0.1",
   "lang": "en"

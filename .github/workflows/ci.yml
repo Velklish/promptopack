@@ -20,4 +20,5 @@ jobs:
           git config --local user.name Velklish
           git config --local user.email 51789837+Velklish@users.noreply.github.com
       - run: npm ci --ignore-scripts
-      - run: npx --no-install backslop gates
+      - name: Check the build, native TypeScript suite and release archive
+        run: npx --no-install backslop gates

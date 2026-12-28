@@ -12,6 +12,6 @@ For a manual check, run `git -C /path/to/checkout status --short --branch`, subs
 
 Edit the declared sources, not their generated copies. Regenerate the layout after changing a source. If generated output conflicts with a manual edit, inspect the conflict and preserve user-owned changes. Do not remove unrelated files to clear a conflict.
 
-Keep personal notes, environment values, and voice profiles in local files chosen by the workspace owner. Do not commit secret values. An environment template documents names and purposes, not values. When it is generated, edit its declarations rather than the rendered template.
+Keep personal notes and environment values in local files chosen by the workspace owner. Do not commit secret values. An environment template documents names and purposes, not values. When it is generated, edit its declarations rather than the rendered template.
 
 Check exact version pins when updating sources. An update notice is not permission to install a different version or modify the workspace.

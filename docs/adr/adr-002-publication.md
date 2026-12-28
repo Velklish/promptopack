@@ -14,4 +14,4 @@ Additional host files share the hook decision. Recovery requires the host to sup
 
 ## Consequences
 
-Recovery rolls back an undecided independent operation even if all files were staged. A hook-backed operation needs its hook decision or verified reconciliation evidence. Hosts must support repeating rollback. Recovery refuses a replaced root, an unexpected postimage or a different checkout. See the [transaction tests](../../test/durable-layout.test.mjs).
+Recovery rolls back an undecided independent operation even if all files were staged. A hook-backed operation needs its hook decision or verified reconciliation evidence. Hosts must support repeating rollback. Recovery refuses a replaced root, an unexpected postimage or a different checkout. See the [transaction tests](../../test/integration/workspace/durable-layout.test.mts).

@@ -19,7 +19,7 @@ jobs:
           node-version: 26
           registry-url: https://registry.npmjs.org
       - id: source
-        run: node scripts/release-source.mjs >> "$GITHUB_OUTPUT"
+        run: node scripts/release-source.mts >> "$GITHUB_OUTPUT"
       - name: Configure repository identity
         run: |
           git config --local user.name Velklish
@@ -28,9 +28,9 @@ jobs:
       - run: npx --no-install backslop gates
       - name: Verify the exact release bytes
         run: |
-          node scripts/pack-release.mjs
+          node scripts/pack-release.mts
           file="promptopack-${GITHUB_REF_NAME#v}.tgz"
-          node scripts/audit-public.mjs --tarball "$file"
+          node scripts/audit-public.mts --tarball "$file"
           tar xOf "$file" package/production-lock.json | cmp production-lock.json -
           sha256sum "$file" production-lock.json > SHA256SUMS
           npm install --prefix "$RUNNER_TEMP/smoke" --ignore-scripts --no-audit --no-fund "$PWD/$file"

@@ -1,6 +1,6 @@
 {
   "name": "promptopack",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Transactional layouts and command hooks for coding assistants",
   "type": "module",
   "author": "Velklish",
@@ -26,14 +26,14 @@
   ],
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit && tsc --ignoreConfig --noEmit --strict --module NodeNext test/contract.mts",
-    "check:dist": "node scripts/check-dist.mjs",
-    "check:imports": "node scripts/check-imports.mjs",
-    "lock": "node scripts/production-lock.mjs --write",
-    "check:lock": "node scripts/production-lock.mjs",
-    "test": "node --test \"test/**/*.test.mjs\"",
-    "test:mutations": "node test/hooks/mutation-probes.mjs",
-    "audit:pack": "node scripts/audit-pack.mjs",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "check:dist": "node scripts/check-dist.mts",
+    "check:imports": "node scripts/check-imports.mts",
+    "lock": "node scripts/production-lock.mts --write",
+    "check:lock": "node scripts/production-lock.mts",
+    "test": "node --test \"test/**/*.test.mts\"",
+    "test:mutations": "node scripts/mutation-probes.mts",
+    "audit:pack": "node scripts/audit-pack.mts",
     "format": "prettier --write src test scripts",
     "check:format": "prettier --check src test scripts"
   },
@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.6",
+    "@types/pako": "2.0.4",
     "acorn": "8.15.0",
     "ajv": "8.20.0",
     "backslop": "https://codeload.github.com/Velklish/backslop/tar.gz/refs/tags/v2.0.1",
