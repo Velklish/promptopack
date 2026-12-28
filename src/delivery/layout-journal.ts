@@ -63,13 +63,11 @@ export const STORAGE = path.join('.agents', 'layout-transactions');
 export const same = isDeepStrictEqual;
 
 const protectedFiles = new Set([
-  '.claude/settings.json',
   '.claude/settings.local.json',
-  '.codex/hooks.json',
-  '.cursor/hooks.json',
+  ...layoutAdapterRegistry.list().flatMap(({ hooks }) => (hooks ? [hooks.path] : [])),
 ]);
 
-const protectedParents = new Set(['.claude', '.codex', '.cursor']);
+const protectedParents = new Set([...protectedFiles].map((file) => path.posix.dirname(file)));
 
 const HOOK_STAGE_DIR = /^\.layout-[a-zA-Z0-9]{6}$/;
 

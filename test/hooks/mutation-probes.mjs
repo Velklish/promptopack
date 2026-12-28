@@ -39,10 +39,37 @@ try {
     const directory = path.join('node_modules', dependency);
     fs.cpSync(directory, path.join(root, directory), { recursive: true });
   }
+  const antigravity = 'test/adapters/antigravity/hooks.test.mjs';
+  fs.mkdirSync(path.dirname(path.join(root, antigravity)), { recursive: true });
+  fs.copyFileSync(antigravity, path.join(root, antigravity));
   const operation = 'test/hooks/hook-operation.test.mjs';
   fs.copyFileSync(operation, path.join(root, operation));
   fs.copyFileSync('test/hooks/observe-publication.mjs', path.join(root, 'test/hooks/observe-publication.mjs'));
   for (const [module, suite, from, to, reason, expected] of [
+    [
+      'dist/hooks/hook-plan.js',
+      antigravity,
+      'native.namedGroups || equal(e.shell, scope.shell)',
+      'equal(e.shell, scope.shell)',
+      'limit Antigravity collisions to one group',
+      'detect a manual command in every group',
+    ],
+    [
+      'dist/hooks/hook-delivery.js',
+      antigravity,
+      'proof.created && !Object.keys(events).length',
+      '!Object.keys(events).length',
+      'remove a pre-existing Antigravity group',
+      'keep pre-existing containers',
+    ],
+    [
+      'dist/hooks/hook-delivery.js',
+      antigravity,
+      'proof.events.includes(event) && Array.isArray(list) && !list.length',
+      'proof.events.includes(event) && Array.isArray(list)',
+      'drop manual Antigravity callbacks on retirement',
+      'prune only empty owned containers after foreign edits',
+    ],
     [
       'dist/hooks/hook-operation.js',
       operation,
@@ -54,7 +81,17 @@ try {
   ]) {
     const target = path.join(root, module),
       original = fs.readFileSync(target, 'utf8');
-    const invoke = () => spawnSync(process.execPath, [suite], { cwd: root, encoding: 'utf8' });
+    const args =
+      suite === antigravity
+        ? [
+            '--test',
+            '--test-reporter=spec',
+            '--test-reporter-destination=stderr',
+            '--test-name-pattern=manual commands|retirement preserves|unrelated edits',
+            suite,
+          ]
+        : [suite];
+    const invoke = () => spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8' });
     assert.equal(original.split(from).length, 2);
     assert.equal(invoke().status, 0);
     if (expected === pendingRefusal) {

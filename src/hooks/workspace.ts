@@ -38,6 +38,7 @@ export interface WorkspaceHook {
   owner: string;
   event: string;
   command: string;
+  group?: string;
   matcher?: string;
   timeout?: number;
 }
@@ -150,10 +151,11 @@ function hookEntries(native: HookFormat, wanted: Pick<WorkspaceHookInput, 'enabl
       ![h.owner, h.event, h.command].every((v) => typeof v === 'string' && v.length) ||
       (h.matcher !== undefined && typeof h.matcher !== 'string') ||
       (h.timeout !== undefined && (!Number.isSafeInteger(h.timeout) || h.timeout <= 0)) ||
-      Object.keys(h).some((k) => !['owner', 'event', 'command', 'matcher', 'timeout'].includes(k))
+      (!native.namedGroups && Object.hasOwn(h, 'group')) ||
+      Object.keys(h).some((k) => !['owner', 'event', 'command', 'matcher', 'timeout', 'group'].includes(k))
     )
       throw new TypeError('Invalid workspace hook');
-    const entry = native.entry(h.owner, h.event, h.command, h.matcher);
+    const entry = native.entry(h.owner, h.event, h.command, h.matcher, h.group);
     if (h.timeout !== undefined) entry.callback.timeout = h.timeout;
     return entry;
   });

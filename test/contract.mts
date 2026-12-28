@@ -22,6 +22,8 @@ import {
   type ExternalHookChange,
   type TargetChange,
   type WorkspaceHookDiagnostic,
+  projectHookBatch,
+  type WorkspaceHook,
   type WorkspaceHookInput,
   type WorkspaceHookResult,
 } from 'promptopack';
@@ -155,6 +157,8 @@ const hookInput: WorkspaceHookInput = {
   hooks: [{ owner: 'example', event: 'SessionStart', command: 'example', timeout: 4 }],
   preferences: { enabledPlugins: { 'sample@tools': false }, localMarketplaces: { tools: '/example/tools' } },
 };
+const namedHook: WorkspaceHook = { ...hookInput.hooks[0], group: 'demo' };
+planWorkspaceHooks(projectHookBatch(hookInput.root, { antigravity: [namedHook] }));
 const verificationInput: WorkspaceHookVerificationInput = { ...hookInput, wanted: hookInput };
 const verification: WorkspaceHookVerification = verifyWorkspaceHookOwnership(verificationInput);
 if (verification.status === 'conflict') {
@@ -184,7 +188,7 @@ prepareWorkspaceHooks({ root: hookInput.root, selections: [hookInput] }, ({ root
   };
   return { changes: [change], steps: [step], checkSource() {} };
 });
-recoverWorkspaceHooks({ root: hookInput.root, targets: ['cursor', 'codex'] });
+recoverWorkspaceHooks({ root: hookInput.root, targets: ['cursor', 'codex', 'antigravity'] });
 // @ts-expect-error Ownership paths are internal.
 applyWorkspaceHooks({ ...hookInput, state: '/override' });
 

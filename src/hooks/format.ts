@@ -18,13 +18,14 @@ export interface HookFormat {
   acceptsLegacyJson?: true;
   path: string;
   empty(): Fields;
-  accepts(shell: Fields): boolean;
+  namedGroups?: true;
+  accepts(shell: Fields, callback: Fields): boolean;
   groupIndices(list: unknown[], owned: ReadonlySet<number>): number[];
   grouped: boolean;
-  slots(event: string, index: number, groups: unknown[]): Slot[];
+  slots(event: string, index: number, groups: unknown[], container: string): Slot[];
   matches(a: Fields, b: Fields): boolean;
   append(list: unknown[], entry: HookEntry): void;
-  entry(owner: string, event: string, command: string, matcher?: string): HookEntry;
+  entry(owner: string, event: string, command: string, matcher?: string, group?: string): HookEntry;
 }
 export function isHookTarget(value: unknown): value is HookTarget {
   return typeof value === 'string' && layoutAdapterRegistry.get(value)?.hooks !== undefined;

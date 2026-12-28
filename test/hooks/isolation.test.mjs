@@ -5,7 +5,12 @@ import path from 'node:path';
 import test from 'node:test';
 import { scratch, put } from '../fixtures.mjs';
 
-const paths = { claude: '.claude/settings.json', codex: '.codex/hooks.json', cursor: '.cursor/hooks.json' };
+const paths = {
+  antigravity: '.agents/hooks.json',
+  claude: '.claude/settings.json',
+  codex: '.codex/hooks.json',
+  cursor: '.cursor/hooks.json',
+};
 const hook = { owner: 'test', event: 'Stop', command: 'sample' };
 function cli(root, binary, target, command, preload) {
   const config = put(
@@ -112,7 +117,9 @@ for (const [target, document] of Object.entries(paths))
       assert.equal(refused.status, 1);
       assert.match(
         refused.stderr,
-        unsupported === 'opencode' ? /does not support command hooks/ : /Select Claude Code, Codex or Cursor/,
+        unsupported === 'opencode'
+          ? /does not support command hooks/
+          : /Select Claude Code, Codex, Cursor or Antigravity/,
       );
     }
     assert.deepEqual(fs.readdirSync(root, { recursive: true }).sort(), recoveredPaths);

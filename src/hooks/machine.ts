@@ -13,7 +13,7 @@ import {
 } from './workspace.js';
 
 const targets = { 'claude-code': 'claude', codex: 'codex', cursor: 'cursor' } as const;
-export type MachineHook = WorkspaceHook & { agent: AgentFlavor };
+export type MachineHook = Omit<WorkspaceHook, 'group'> & { agent: AgentFlavor };
 export interface MachineModule {
   name: string;
   machineHooks: readonly MachineHook[];

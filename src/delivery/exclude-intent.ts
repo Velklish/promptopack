@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { ProjectHooks } from '../hooks/workspace.js';
+import { commandTargets, type ProjectHooks } from '../hooks/workspace.js';
 import {
   assertPathsIgnored,
   assertPathsNotTracked,
@@ -52,11 +52,9 @@ export async function planExclusions(
 // Reconstruct the allowlist from the adapters. A journal cannot authorize arbitrary Git patterns.
 async function validate(root: string, intent: GitExcludeIntentV1) {
   if (!isDeepStrictEqual(intent.git, await inspectGitCheckout(root))) throw Error('Git checkout changed');
+  const hooks = Object.fromEntries(commandTargets.map((target) => [target, []]));
   const known = new Map(
-    projectRules({ version: 1, targets: {} }, { codex: [], cursor: [], claude: [] }).map(({ key, pattern }) => [
-      key,
-      pattern,
-    ]),
+    projectRules({ version: 1, targets: {} }, hooks).map(({ key, pattern }) => [key, pattern]),
   );
   const directions = new Map<string, GitExcludeIntentChange>();
   for (const change of intent.changes) {

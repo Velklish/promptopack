@@ -2,7 +2,7 @@ import { isDeepStrictEqual as equal } from 'node:util';
 import { format, isHookTarget, type HookFormat } from './format.js';
 
 type ObjectValue = Record<string, unknown>;
-export type HookTarget = 'claude' | 'codex' | 'cursor';
+export type HookTarget = 'claude' | 'codex' | 'cursor' | 'antigravity';
 export type HookEntry = {
   owner: string;
   event: string;
@@ -81,8 +81,8 @@ function entries(x: unknown, native: HookFormat): x is HookEntry[] {
         typeof e.event === 'string' &&
         e.event.length &&
         object(e.shell) &&
-        native.accepts(e.shell) &&
         object(e.callback) &&
+        native.accepts(e.shell, e.callback) &&
         typeof e.callback.command === 'string' &&
         e.callback.command.length,
     )
@@ -123,11 +123,17 @@ function planHooksFromUnknown(input: unknown): HookPlan {
       input.documentJson === null
         ? native.empty()
         : parseHookJson(input.documentJson, native.acceptsLegacyJson);
-    if (!object(doc) || (Object.hasOwn(doc, 'hooks') && !object(doc.hooks))) return { ok: false, reason };
-    const hooks = object(doc.hooks) ? doc.hooks : {};
-    const all = Object.entries(hooks).flatMap(([event, list], index) =>
-      Array.isArray(list) ? native.slots(event, index, list) : [],
-    );
+    if (!object(doc) || (!native.namedGroups && Object.hasOwn(doc, 'hooks') && !object(doc.hooks)))
+      return { ok: false, reason };
+    const container = (entry: HookEntry) => (native.namedGroups ? (entry.shell.group as string) : 'hooks');
+    const names = native.namedGroups ? Object.keys(doc) : ['hooks'];
+    const all = names.flatMap((name) => {
+      const events = doc[name];
+      if (!object(events)) return [];
+      return Object.entries(events).flatMap(([event, list], index) =>
+        Array.isArray(list) ? native.slots(event, index, list, name) : [],
+      );
+    });
     const owned = new Map<Slot, string>();
     const actions: Action[] = [];
     for (const [index, e] of previous.entries()) {
@@ -137,9 +143,18 @@ function planHooksFromUnknown(input: unknown): HookPlan {
       owned.set(matches[0], e.owner);
     }
     for (const [index, e] of wanted.entries()) {
-      if (Object.hasOwn(hooks, e.event) && !Array.isArray(hooks[e.event])) return { ok: false, reason, index };
+      const name = container(e);
+      const hooks = doc[name];
+      if (
+        Object.hasOwn(doc, name) &&
+        (!object(hooks) || (Object.hasOwn(hooks, e.event) && !Array.isArray(hooks[e.event])))
+      )
+        return { ok: false, reason, index };
       const collides = (scope: Pick<HookEntry, 'event' | 'shell'>, value: unknown) =>
-        sameScope(e, scope) && object(value) && native.matches(value, e.callback);
+        e.event === scope.event &&
+        (native.namedGroups || equal(e.shell, scope.shell)) &&
+        object(value) &&
+        native.matches(value, e.callback);
       if (
         wanted.slice(0, index).some((p) => p.owner === e.owner || collides(p, p.callback)) ||
         all.some((s) => owned.get(s) !== e.owner && collides(s, s.value))
@@ -172,6 +187,9 @@ function planHooksFromUnknown(input: unknown): HookPlan {
       s.list.splice(s.location.callbackIndex, 1);
     for (const [index, e] of wanted.entries()) {
       if (retained.has(e.owner)) continue;
+      const name = container(e);
+      if (!Object.hasOwn(doc, name)) doc[name] = {};
+      const hooks = doc[name] as ObjectValue;
       if (!Object.hasOwn(hooks, e.event))
         Object.defineProperty(hooks, e.event, {
           value: [],
@@ -182,7 +200,6 @@ function planHooksFromUnknown(input: unknown): HookPlan {
       native.append(hooks[e.event] as unknown[], e);
       actions.push({ kind: 'add', index });
     }
-    if (wanted.length) doc.hooks = hooks;
     return {
       ok: true,
       document: input.documentJson === null && !wanted.length ? null : doc,

@@ -24,7 +24,11 @@ interface Receipt {
   createdDocument: boolean;
   released: string[];
   entries: HookEntry[];
-  structure: Structure;
+  structure: Structure | NamedStructure;
+}
+interface NamedStructure {
+  digest: string | null;
+  containers: Record<string, { created: boolean; events: string[] }>;
 }
 interface Structure {
   digest: string | null;
@@ -35,11 +39,29 @@ interface Structure {
 const emptyStructure = (): Structure => ({ digest: null, hookKey: false, events: [], groups: [] });
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
-function validStructure(s: unknown): s is Structure {
+function validStructure(target: HookTarget, s: unknown, entries: HookEntry[]): s is Structure | NamedStructure {
+  if (!object(s) || !(s.digest === null || (typeof s.digest === 'string' && /^[a-f0-9]{64}$/.test(s.digest))))
+    return false;
+  if (format(target).namedGroups) {
+    return (
+      Object.keys(s).length === 2 &&
+      object(s.containers) &&
+      Object.entries(s.containers).every(([group, proof]) => {
+        const members = entries.filter((entry) => entry.shell.group === group);
+        return (
+          members.length > 0 &&
+          object(proof) &&
+          Object.keys(proof).length === 2 &&
+          typeof proof.created === 'boolean' &&
+          Array.isArray(proof.events) &&
+          new Set(proof.events).size === proof.events.length &&
+          proof.events.every((event) => members.some((member) => member.event === event))
+        );
+      })
+    );
+  }
   return (
-    object(s) &&
     Object.keys(s).length === 4 &&
-    (s.digest === null || (typeof s.digest === 'string' && /^[a-f0-9]{64}$/.test(s.digest))) &&
     typeof s.hookKey === 'boolean' &&
     Array.isArray(s.events) &&
     s.events.every((key) => typeof key === 'string') &&
@@ -64,7 +86,7 @@ function receipt(target: HookTarget, raw: string | null): Receipt {
       createdDocument: false,
       released: [],
       entries: [],
-      structure: emptyStructure(),
+      structure: format(target).namedGroups ? { digest: null, containers: {} } : emptyStructure(),
     };
   let v: unknown;
   try {
@@ -81,8 +103,7 @@ function receipt(target: HookTarget, raw: string | null): Receipt {
     !Array.isArray(v.released) ||
     !v.released.every((x) => typeof x === 'string' && x.length > 0) ||
     new Set(v.released).size !== v.released.length ||
-    !Array.isArray(v.entries) ||
-    !validStructure(v.structure)
+    !Array.isArray(v.entries)
   )
     throw invalid();
   const validate = planHooks({
@@ -91,7 +112,11 @@ function receipt(target: HookTarget, raw: string | null): Receipt {
     historyJson: null,
     intentsJson: JSON.stringify(v.entries),
   });
-  if (!validate.ok || validate.next.some((e) => v.released instanceof Array && v.released.includes(e.owner)))
+  if (
+    !validate.ok ||
+    !validStructure(target, v.structure, validate.next) ||
+    validate.next.some((e) => v.released instanceof Array && v.released.includes(e.owner))
+  )
     throw invalid();
   return {
     version: 2,
@@ -101,6 +126,44 @@ function receipt(target: HookTarget, raw: string | null): Receipt {
     entries: validate.next,
     structure: v.structure,
   };
+}
+
+function reconcileNamedStructure(
+  previous: NamedStructure,
+  before: Record<string, unknown> | null,
+  plan: Extract<HookPlan, { ok: true }>,
+  history: HookEntry[],
+  entries: HookEntry[],
+): NamedStructure {
+  // A verified removal identifies its group and event even after edits elsewhere in the document.
+  const document = plan.document;
+  for (const action of plan.actions) {
+    if (action.kind !== 'remove' || !document) continue;
+    const { shell, event } = history[action.index];
+    const group = shell.group as string;
+    const proof = previous.containers[group];
+    const events = document[group];
+    if (!proof || !object(events)) continue;
+    const list = events[event];
+    if (proof.events.includes(event) && Array.isArray(list) && !list.length) delete events[event];
+    if (proof.created && !Object.keys(events).length) delete document[group];
+  }
+  const additions = new Set(
+    plan.actions.filter((action) => action.kind === 'add').map((action) => plan.next[action.index].owner),
+  );
+  const containers: NamedStructure['containers'] = {};
+  for (const { owner, shell, event } of entries) {
+    const group = shell.group as string;
+    const old = previous.containers[group];
+    const original = before?.[group];
+    const proof = (containers[group] ??= { created: old?.created ?? false, events: [] });
+    const added = additions.has(owner);
+    if (added && original === undefined) proof.created = true;
+    if (old?.events.includes(event) || (added && !Object.hasOwn(original ?? {}, event))) {
+      if (!proof.events.includes(event)) proof.events.push(event);
+    }
+  }
+  return { digest: null, containers };
 }
 
 function reconcileStructure(
@@ -317,7 +380,10 @@ function planDocument(
   )
     throw new Error('Restored hook conflicts with another confirmed owner');
   const trusted = document !== null && previous.structure.digest === sha256(document);
-  const structure = reconcileStructure(spec, trusted ? previous.structure : emptyStructure(), input, plan);
+  const structure =
+    'containers' in previous.structure
+      ? reconcileNamedStructure(previous.structure, input, plan, history, nextEntries)
+      : reconcileStructure(spec, trusted ? previous.structure : emptyStructure(), input, plan);
   const planned = plan.actions.every((a) => a.kind === 'keep')
     ? document
     : JSON.stringify(plan.document, null, 2) + '\n';

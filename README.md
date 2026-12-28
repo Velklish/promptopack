@@ -8,7 +8,7 @@ Use Node.js 26 or newer. Download the package, `production-lock.json` and `SHA25
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-npm install --ignore-scripts ./promptopack-0.1.0.tgz
+npm install --ignore-scripts ./promptopack-0.2.0.tgz
 ```
 
 The archive includes compiled ESM, TypeScript declarations, the CLI and the bundled rules and question skill. npm fetches the two runtime dependencies, `yaml` and `smol-toml`.
@@ -42,7 +42,7 @@ await plan.apply();
 | `codex` | `.codex/skills` | `.codex/config.toml` | `.codex/hooks.json` |
 | `cursor` | `.cursor/skills` | `.cursor/mcp.json` | `.cursor/hooks.json` |
 | `opencode` | `.opencode/skills` | `opencode.json` | — |
-| `antigravity` | `.agents/skills` | `.agents/mcp_config.json` | — |
+| `antigravity` | `.agents/skills` | `.agents/mcp_config.json` | `.agents/hooks.json` |
 | `grok` | `.cursor/skills` | `.cursor/mcp.json` | Cursor entries when enabled |
 
 Grok and Cursor share ownership of the same workspace files. Their server definitions must agree. Folder trust is separate: `startupDiagnostics` reads settings; `grantCodexTrust` and `grantGrokTrust` are explicit operations.
@@ -54,6 +54,23 @@ Provide `selection.requiredSkills` as a set. Optional `choices` map names to `au
 To include project hooks, pass a `hooks` map such as `{ claude: [{ owner: 'demo', event: 'SessionStart', command: 'node start.js' }] }`. An empty list retires callbacks for that target; omitting the target leaves its hooks alone. `machineHooks` takes the complete account module list and a host policy with `withLock` and `authorize`. Supply the same input and policy to `recoverMachineHooks` after an interruption.
 
 Hosts can pass a transaction participant to `plan.apply(host)`. Its `prepare(id)`, `commit(id)` and `rollback(id)` share one operation ID. Keep rollback idempotent and available until publication completes. After an interruption use `inspectRecovery(root)` and `await recoverWorkspace(root, host)`. A conflicting edit stops recovery and preserves the journal for inspection.
+
+### Antigravity command hooks
+
+Pass the complete selection to the workspace API or use the hook API directly.
+
+```js
+import { applyWorkspaceHooks, planWorkspaceHooks, projectHookBatch } from 'promptopack';
+
+const batch = projectHookBatch(process.cwd(), {
+  antigravity: [{ owner: 'demo', group: 'tools', event: 'SessionStart', command: 'node start.js', timeout: 10 }],
+});
+if (planWorkspaceHooks(batch).changed) applyWorkspaceHooks(batch);
+```
+
+This writes a command under `tools.SessionStart` in `.agents/hooks.json`. Omitting `group` selects `promptopack`. Only Antigravity accepts `group`, and it rejects `matcher` and `preferences`. The client runs the command and interprets its output.
+
+For migration, use `verifyWorkspaceHookOwnership({ root, target: 'antigravity', stateLocation: 'agents', wanted: { enabled: true, hooks } })`. An `equivalent` result confirms the selection. Check `owners` and `released` before changing it. With `missing-receipt`, preview the selection using `planWorkspaceHooks`. An existing manual command for the same event in **any** group raises `WorkspaceHookVerificationError` with code `callback-collision`. Leave that callback out of the managed selection. A collision alone never proves ownership. The source tree documents receipt fields and legacy migration in `docs/reference/delivery.md`.
 
 ## Single-target CLI
 

@@ -23,3 +23,37 @@ For a [host transaction](../../test/hooks/host-plan.test.mjs), call `prepareWork
 Use absolute physical paths under the workspace or the batch's explicit `accountHome`. On POSIX, the current user must own host files and directories and only that user may have write permission. `applyPreparedWorkspaceHooks` checks the source after the participant stages and again before commit. To recover, pass the same participant and the additional file paths in their original order as `hostPaths` to `recoverWorkspaceHooks`.
 
 When the staging helper prepares multiple hook files together, the journal records the whole batch before the first rename. [Restart tests](../../test/hooks/hook-operation.test.mjs) check that recovery removes every recorded staging directory. See the [publication decision](../adr/adr-002-publication.md) for the crash boundary.
+
+## Antigravity command hooks
+
+Use `target: 'antigravity'` with the workspace hook API and CLI, or pass `hooks: { antigravity: [...] }` to `prepareWorkspace`. Each `WorkspaceHook` needs a unique `owner`, an `event` and a `command`. Optional `timeout` is a positive safe integer. Optional `group` defaults to `promptopack`. Use a nonempty string without outer whitespace, control characters, `prototype` or any property name on `Object.prototype`. Other targets reject `group`. Antigravity rejects `matcher` and `preferences`. Machine hook targets are unchanged.
+
+For the default group, the native file `.agents/hooks.json` looks like this.
+
+```json
+{
+  "promptopack": {
+    "SessionStart": [
+      { "type": "command", "command": "node start.js", "timeout": 10 }
+    ]
+  }
+}
+```
+
+The client handles invocation and stdout. With `gitExclude: true`, the workspace manages `pack.antigravity.hooks` for `/.agents/hooks.json`. Omit the target to leave it untouched. Pass `antigravity: []` or disable the single selection to retire managed callbacks. A standalone hook call does not manage Git rules.
+
+### Receipt and removal
+
+`projectHookBatch` selects `stateLocation: 'agents'` and stores `.agents/promptopack/hooks/antigravity/ownership.json`. Direct selections default to `.promptopack/hooks/antigravity/ownership.json`. Use the same location for inspection, verification and recovery.
+
+The version 2 receipt has `target`, `createdDocument`, `entries`, `released` and `structure` alongside `version`. Each entry records `{ owner, event, shell: { group }, callback }`. Ownership requires exactly one match for the full callback in that group and event. A move or edit outside the API fails verification with `missing-callback`. Two exact matches there give `ambiguous-callback`. Changing the desired group for a verified owner moves its callback.
+
+`structure.containers[group].created` records group creation and `events` lists created arrays. Removing a verified callback prunes only those containers when empty, even after unrelated edits. Foreign groups, fields and sibling callbacks survive. File deletion also requires `createdDocument: true`, a matching `structure.digest` (SHA-256 of the original bytes for this operation), no remaining or released owners and a final `{}`. An empty receipt can remain after removal. Invalid documents, duplicate keys and unsafe numbers block publication.
+
+### Migrating a host
+
+1. Pass the complete desired selection as `wanted: { enabled: true, hooks }` to `verifyWorkspaceHookOwnership`. With a receipt, check `owners` and `released`. `equivalent` confirms the selection, `mismatch` requires a change, and `released` means a requested owner was explicitly released. Without `wanted`, `verified` checks the recorded callbacks alone. Call `assertCurrent()` before relying on a successful snapshot.
+2. With `missing-receipt`, `inspectWorkspaceHookOwnership` returns `null`. The file can still contain manual commands. Preview with `planWorkspaceHooks` before applying. For a unique desired owner and command, a matching event and command in any group, even with a different timeout, throws `WorkspaceHookVerificationError` with code `callback-collision`. With a receipt, verification reports `{ status: 'conflict', code: 'callback-collision' }`. Duplicate desired owners or event-command pairs also collide. Keep manual callbacks outside the selection and preserve the other wanted owners. Stop on drift or other conflicts.
+3. Only for a previously managed callback with independent proof, supply `legacy: { documentSha256, hooks }` on the first selection. Use the SHA-256 of the exact native file and the previous definitions including their group. The snapshot must match and each callback must be unique. This imports callback ownership without claiming pre-existing containers. Never use `legacy` or `restore` to resolve a manual collision automatically.
+
+[Adapter tests](../../test/adapters/antigravity/hooks.test.mjs) exercise this contract and the [named group decision](../adr/adr-003-named-hook-groups.md). Interrupted operations use the same recovery protocol with evidence for `document` and `ownership`.

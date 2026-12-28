@@ -101,7 +101,7 @@ test('recover interrupted publication; never overwrite a later edit', async (t) 
 test('layout operations refuse hook files, escaping paths and symbolic parents', async (t) => {
   const root = realpathSync(scratch(t));
   symlinkSync(scratch(t), path.join(root, '.cursor'), 'dir');
-  for (const name of ['.codex/hooks.json', '../escape', '.cursor/data', '.git/config']) {
+  for (const name of ['.agents/hooks.json', '.codex/hooks.json', '../escape', '.cursor/data', '.git/config']) {
     const id = randomUUID(),
       file = path.join(root, name);
     const peer = layoutParticipant(root, (io) => io.write(file, 'unsafe'));

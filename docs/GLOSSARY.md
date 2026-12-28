@@ -10,6 +10,7 @@ Normative terms for promptopack. A definition describes the implementation, is a
 | Manifest | `Manifest` | Per-target file hashes and MCP key ownership used to detect changes and retire outputs. | `src/delivery/manifest.ts` |
 | Participant | `TransactionParticipant` | Host callbacks that prepare, commit or undo source bindings under one operation ID. | `src/delivery/manifest.ts` |
 | Receipt | `verifyWorkspaceHookOwnership` | Evidence linking managed callbacks to their owners and recording released owners. | `src/hooks/workspace.ts` |
+| Named hook group | `WorkspaceHook.group` | An Antigravity top-level key containing event arrays. It locates an owned callback. Command collisions span all groups for the same event. | `src/layout/adapters/antigravity/hooks.ts`, `src/hooks/hook-plan.ts` |
 | Exclude intent | `GitExcludeIntentV1` | A checkout identity, planned Git rules and the precise changes eligible for rollback. | `src/delivery/exclude-intent.ts` |
 
 ## Retired terms

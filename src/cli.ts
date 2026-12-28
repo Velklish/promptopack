@@ -12,6 +12,7 @@ import {
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { isHookTarget } from './hooks/format.js';
+import type { HookTarget } from './hooks/hook-plan.js';
 import {
   applyLayout,
   applyWorkspaceHooks,
@@ -32,7 +33,7 @@ const usage = `promptopack plan --config FILE
 promptopack apply --config FILE --state FILE
 promptopack <hooks-plan|hooks-apply|hooks-inspect|hooks-recover|hooks-migrate> --config FILE
 plan previews paths; apply requires a trusted state file outside the workspace.
-Hook commands use the same single-target or batch configuration.
+Hook commands accept single-target or batch selections for claude, codex, cursor and antigravity.
 Use hooks-inspect --evidence for an orphaned operation and hooks-recover --reconcile FILE with verified evidence.`;
 const json = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'));
 function record(value: unknown): value is Record<string, unknown> {
@@ -114,7 +115,6 @@ async function apply(plan: LayoutPlan, file: string, config: string) {
   }
 }
 type HookCommand = 'hooks-plan' | 'hooks-apply' | 'hooks-inspect' | 'hooks-recover' | 'hooks-migrate';
-type HookTarget = 'claude' | 'codex' | 'cursor';
 class HookCliError extends Error {}
 
 function hookConfig(file: string) {
@@ -137,7 +137,8 @@ function hookConfig(file: string) {
     const { target } = selection;
     if (target === 'opencode')
       throw new HookCliError('OpenCode uses plugins and does not support command hooks');
-    if (!isHookTarget(target)) throw new HookCliError('Select Claude Code, Codex or Cursor for command hooks');
+    if (!isHookTarget(target))
+      throw new HookCliError('Select Claude Code, Codex, Cursor or Antigravity for command hooks');
     return target;
   });
   if (new Set(targets).size !== targets.length) throw new HookCliError('Expected distinct hook targets');

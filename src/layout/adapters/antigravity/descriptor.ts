@@ -11,4 +11,5 @@ export const descriptor = {
   reportsInvalidTimeout: false,
   acceptsMcpReference: false,
   agentResets: false,
+  hooks: { path: '.agents/hooks.json', preferences: false },
 } satisfies LayoutAdapterDescriptor<'antigravity'>;

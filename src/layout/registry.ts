@@ -48,6 +48,8 @@ const builtins = [
     descriptor: antigravity,
     load: () =>
       (load('./adapters/antigravity/index.js') as typeof import('./adapters/antigravity/index.js')).adapter,
+    loadHooks: () =>
+      (load('./adapters/antigravity/hooks.js') as typeof import('./adapters/antigravity/hooks.js')).hooks,
   },
   {
     descriptor: grok,
