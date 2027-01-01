@@ -4,6 +4,7 @@ The [package guide](../../README.md) shows the default workspace flow. The packa
 
 | Contract | Implementation | Evidence |
 |---|---|---|
+| Module selection, host policy, commit locks, project bindings and rollback | `src/modules`, [module decision](../adr/adr-005-module-engine-and-host-policy.md) | [Selection](../../test/modules/contract/selection.test.mts), [sources](../../test/modules/integration/sources.test.mts), [installation](../../test/modules/integration/project.test.mts) |
 | Six renderers, shared paths, activation precedence, MCP policy and model effort filtering | `src/layout`, `src/delivery/workspace.ts` | [Workspace delivery](../../test/integration/workspace/workspace-delivery.test.mts) |
 | Single-target ownership, immutable snapshots and stale inputs | `src/layout/publication.ts`, `src/layout/artifacts.ts` | [Ownership](../../test/integration/layout/ownership.test.mts), [writer](../../test/integration/layout/writer.test.mts), [adapter isolation](../../test/e2e/layout/isolation.test.mts) |
 | Journal replay, tracked destinations, foreign Git lines and process exit before commit | `src/delivery` | [Durable layout](../../test/integration/workspace/durable-layout.test.mts) |
@@ -12,7 +13,7 @@ The [package guide](../../README.md) shows the default workspace flow. The packa
 
 `planLayout` and `applyLayout` support host-defined adapters through `createLayoutAdapterRegistry`. For immutable resource storage, pass a plan and a previously verified physical store identity to `prepareLayoutArtifacts`. Call each result's `assertCurrent()` before binding a snapshot. Mutable settings stay in the checkout.
 
-Pass normalized server definitions to `prepareMcp`. The host supplies the CLI prefix, secret prefix, local server policy and any per-reader approvals. Pass client effort labels to `parseModels` or `subagentModels`. Supply module ownership metadata and required skill names through `selection`. The package does not discover modules or choose which providers to trust.
+Pass normalized server definitions to `prepareMcp`. The host supplies the CLI prefix, secret prefix, local server policy and any per-reader approvals. Pass client effort labels to `parseModels` or `subagentModels`. Supply module ownership metadata and required skill names through `selection` when preparing a workspace directly. For project declarations, `installProject` resolves modules and supplies their activation metadata. The host chooses which providers to trust.
 
 For project hooks, use `projectHookBatch` to select the workspace receipt location. `verifyWorkspaceHookOwnership` reports conflicts and returns a stale-snapshot check for verified results. `machineHooks` accepts modules with only `name` and `machineHooks`. Each entry names `claude-code`, `codex` or `cursor` in `agent`, plus `owner`, `event`, `command` and optional `matcher` and `timeout`. Owners become `module:owner`. Release and restore lists use these names per agent. A host must verify source provenance and permissions under its account lock, including any platform-specific access checks. The runner rechecks authorization before confirmation.
 

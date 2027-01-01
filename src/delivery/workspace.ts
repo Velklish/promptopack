@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { readlinkSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { withHookStateLock } from '../hooks/operation-lock.js';
@@ -26,6 +26,7 @@ import {
   location,
   readLog,
   rootIdentity,
+  statOf,
   STORAGE,
   layoutReconciliationProof,
 } from './layout-journal.js';
@@ -75,6 +76,46 @@ function workspaceParticipant(
 }
 /** Planning reads sources and destination snapshots. No output is published until apply. */
 export async function prepareWorkspace(input: WorkspaceInput) {
+  return prepareWorkspaceLayout(input);
+}
+
+function planBindings(
+  root: string,
+  previous: Manifest['moduleBindings'] = {},
+  bindings: Manifest['moduleBindings'],
+) {
+  if (!bindings) return [];
+  const names = new Set([...Object.keys(previous), ...Object.keys(bindings)]);
+  return [...names].map((name) => {
+    const rel = `.agents/modules/${name}`;
+    const before = Object.hasOwn(previous, name) ? previous[name] : null;
+    const after = Object.hasOwn(bindings, name) ? bindings[name] : null;
+    const check = () => {
+      const file = entry(root, rel);
+      const stat = statOf(file);
+      if (!stat) return null;
+      if (!stat.isSymbolicLink() || readlinkSync(file) !== before)
+        throw Error(`Unmanaged or edited module binding: ${name}`);
+      return before;
+    };
+    const observed = check();
+    return {
+      rel,
+      after,
+      changed: observed !== after,
+      stage(io: LayoutMutations) {
+        if (check() !== observed) throw Error(`Stale module binding: ${name}`);
+        io.bind(path.join(root, rel), after);
+      },
+    };
+  });
+}
+
+export async function prepareWorkspaceLayout(
+  input: WorkspaceInput,
+  bindings?: Readonly<Record<string, string>>,
+  assertInputs?: () => void,
+) {
   if (!path.isAbsolute(input.root)) throw TypeError('Expected absolute workspace root');
   const root = realpathSync(input.root);
   const identity = rootIdentity(root);
@@ -83,6 +124,9 @@ export async function prepareWorkspace(input: WorkspaceInput) {
     throw Error('Recover the pending operation first');
   const saved = captureManifest(root);
   const next: Manifest = { version: 1, targets: {} };
+  const links = planBindings(root, saved.manifest.moduleBindings, bindings);
+  const moduleBindings = bindings ?? saved.manifest.moduleBindings;
+  if (moduleBindings) next.moduleBindings = moduleBindings;
   const targets = new Set(input.targets);
   if (targets.size !== input.targets.length || [...targets].some((t) => !layoutAdapterRegistry.get(t)))
     throw Error('Invalid target selection');
@@ -143,7 +187,9 @@ export async function prepareWorkspace(input: WorkspaceInput) {
   const exclude = input.gitExclude ? await planExclusions(root, next, input.hooks) : undefined;
   const stage = (io: LayoutMutations) => {
     saved.assertCurrent();
+    assertInputs?.();
     for (const change of changes) change.assertCurrent();
+    for (const link of links) link.stage(io);
     for (const change of changes) {
       for (const file of change.removes) io.remove(path.join(root, file));
       for (const file of change.writes)
@@ -160,8 +206,14 @@ export async function prepareWorkspace(input: WorkspaceInput) {
   };
   let used = false;
   return {
-    writes: changes.flatMap((change) => change.writes.map((file) => file.path)),
-    removes: changes.flatMap((change) => change.removes),
+    writes: [
+      ...changes.flatMap((change) => change.writes.map((file) => file.path)),
+      ...links.filter((link) => link.changed && link.after).map((link) => link.rel),
+    ],
+    removes: [
+      ...changes.flatMap((change) => change.removes),
+      ...links.filter((link) => link.changed && !link.after).map((link) => link.rel),
+    ],
     diagnostics,
     hooksChanged: hooks?.changed ?? false,
     excludedFromShared: catalog.excludedFromShared,

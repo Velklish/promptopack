@@ -111,6 +111,7 @@ test('private vocabulary is forbidden even in fixture inputs and packed manifest
   const terms = [
     brand,
     brand + 'prod',
+    brand + 'Extension',
     brand + '.team',
     brand + '.su',
     brand + '.st',
@@ -127,6 +128,7 @@ test('private vocabulary is forbidden even in fixture inputs and packed manifest
     'BL' + '-42',
     'LS' + '-24',
     '/Users' + '/person',
+    '/home' + '/person',
   ];
   for (const term of terms)
     assert.ok([...organizationLeaks('test/a', term), ...originLeaks('test/a', term)].length, term);

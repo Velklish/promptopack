@@ -16,6 +16,7 @@ export type Manifest = {
   version: 1;
   targets: Partial<Record<LayoutTarget, LayoutState>>;
   shared?: SharedMcpState;
+  moduleBindings?: Readonly<Record<string, string>>;
 };
 export function manifestState(value: unknown): Manifest {
   if (!isRecord(value) || value.version !== 1 || !isRecord(value.targets))
@@ -27,9 +28,20 @@ export function manifestState(value: unknown): Manifest {
     if (!target || target !== state.target) throw Error('Invalid manifest target');
     targets[target] = state;
   }
+  const { moduleBindings } = value;
+  if (
+    moduleBindings !== undefined &&
+    (!isRecord(moduleBindings) ||
+      Object.entries(moduleBindings).some(
+        ([name, dir]) =>
+          !/^[a-z0-9][a-z0-9._-]*$/i.test(name) || typeof dir !== 'string' || !path.isAbsolute(dir),
+      ))
+  )
+    throw Error('Invalid module bindings');
   return {
     version: 1,
     targets,
+    ...(moduleBindings !== undefined && { moduleBindings: moduleBindings as Record<string, string> }),
     ...(value.shared !== undefined && { shared: readSharedMcpState(value.shared) }),
   };
 }

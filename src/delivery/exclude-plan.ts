@@ -26,6 +26,12 @@ export function projectRules(manifest: Manifest, hooks?: ProjectHooks) {
     pattern,
     action: 'ensure',
   }));
+  if (manifest.moduleBindings)
+    rules.push({
+      key: 'pack.modules',
+      pattern: '/.agents/modules/',
+      action: Object.keys(manifest.moduleBindings).length ? 'ensure' : 'remove',
+    });
   for (const adapter of layoutAdapterRegistry.list()) {
     const { target, hooks: native } = adapter;
     if (target === 'grok') continue; // Cursor owns the shared files.

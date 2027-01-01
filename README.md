@@ -8,10 +8,41 @@ Use Node.js 26 or newer. Download the package, `production-lock.json` and `SHA25
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-npm install --ignore-scripts ./promptopack-0.3.0.tgz
+npm install --ignore-scripts ./promptopack-0.4.0-rc.1.tgz
 ```
 
 The release manifest omits development dependencies and lifecycle commands. The archive includes compiled ESM, TypeScript declarations, the CLI and the bundled rules and question skill. npm fetches the two runtime dependencies, `yaml` and `smol-toml`.
+
+## Install project modules
+
+Declare the sources in the project's `AGENTS.md`:
+
+```md
+## Required modules
+
+| Module | Version | Source |
+|---|---|---|
+| review | v1.2.0 | https://example.org/tools/review.git |
+```
+
+Use Git and Node.js 26 to resolve the sources and preview the native files. Replace the example origin with the one that hosts your modules.
+
+```js
+import { installProject } from 'promptopack';
+
+const options = {
+  checkoutDir: process.cwd(),
+  harnesses: ['codex'],
+  policy: { allowedRepoOrigins: ['https://example.org/'] },
+};
+const preview = await installProject({ ...options, dryRun: true });
+console.log(preview.writes, preview.removes);
+await installProject({ ...options, externalLock: preview.externalLock });
+```
+
+The preview may populate `~/.agents/store` but does not publish to the checkout. By default the installer binds each source under `.agents/modules` and manages Git exclusions in Git checkouts. Set `bindingMode: 'copy'` to publish only native files, or `excludeMode: 'none'` to skip Git exclusions. A declaration takes precedence over workspace defaults. Without a table, `workspaceRoot` and `matchBySignals: true` select at most one enabled module using declared tags, marker files, detected tags and repository groups, in that order. Groups restrict tag matches; ties follow workspace order.
+
+For bundles without delivery, pass `[{ name, repo, ref }]` to `resolveModuleBundle`. Use a release tag or full commit SHA. Save the returned `externalLock` as JSON and pass it back with `requireLockedExternalSkills: true` to verify module tags and reuse exact commits, including external branches. `offlineLocked: true` requires a warm store and skips the tag check. For development, `localOverrides.modules` maps names to absolute directories and `localOverrides.externalSkills` maps repository URLs ending in `.git` to absolute directories. Overrides cannot be combined with a lock or used with `CI=true`.
 
 ## Deliver a workspace
 

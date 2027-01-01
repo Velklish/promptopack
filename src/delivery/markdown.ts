@@ -46,6 +46,14 @@ export function parseDeclaration(
 ) {
   const body = sectionLines(text, 'Required modules', reportSyntax);
   if (!body) return [];
+  return declarationRows(body, ['Module', 'Version', 'Source'], malformed);
+}
+
+export function declarationRows(
+  body: string[],
+  columns: readonly string[],
+  malformed?: (line: string) => void,
+) {
   const modules = [];
   const dividerCell = /^:?-+:?$/;
   const rowWithoutLeadingPipe = /^(?:[\w.-]+|`[\w.-]+`|\[[^\]|]+\]\([^|]+\))\s*\|[^|]*\|/;
@@ -65,7 +73,7 @@ export function parseDeclaration(
     if (raw.length && raw[raw.length - 1].trim() === '') raw.pop();
     const cells = raw.map((c) => c.trim());
     const [name = '', version = '', source = ''] = cells;
-    const header = cells.join('|').toLowerCase() === 'module|version|source';
+    const header = cells.join('|').toLowerCase() === columns.join('|').toLowerCase();
     const divider = afterHeader && cells.length === 3 && cells.every((cell) => dividerCell.test(cell));
     afterHeader = !inTable && header;
     inTable = true;

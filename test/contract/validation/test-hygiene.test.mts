@@ -7,7 +7,8 @@ import ts from 'typescript';
 const suites = globSync('test/**/*.test.*');
 
 test('test files belong to a layer and a domain', () => {
-  const pattern = /^test\/(unit|contract|integration|e2e)\/[^/]+\/[^/]+\.test\.mts$/;
+  const layer = '(?:unit|contract|integration|e2e)';
+  const pattern = new RegExp(`^test/(?:${layer}/[^/]+|modules/${layer})/[^/]+\\.test\\.mts$`);
   assert.deepEqual(
     suites.filter((file) => !pattern.test(file.split(path.sep).join('/'))),
     [],

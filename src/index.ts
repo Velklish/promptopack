@@ -182,3 +182,42 @@ export {
 } from './layout/writer.js';
 export { grantCodexTrust, grantGrokTrust, type TrustOutcome } from './trust/codex.js';
 export { grokHome } from './trust/grok.js';
+export {
+  resolveModuleBundle,
+  type BundleLocalOverrides,
+  type ModuleBundleRequest,
+  type ResolveModuleBundleOptions,
+  type ResolvedModule,
+  type ResolvedModuleBundle,
+} from './modules/bundle.js';
+export {
+  installProject,
+  type InstallProjectOptions,
+  type InstallProjectResult,
+} from './modules/project-install.js';
+export {
+  readModuleDeclaration,
+  renderModuleDeclaration,
+  type ModuleDeclaration,
+} from './modules/declaration-table.js';
+export {
+  readBaseSelection,
+  readModuleSelection,
+  writeModuleSelection,
+  type BaseSelection,
+} from './modules/selection.js';
+export { ModuleSelectionError, type WorkspaceModuleEntry } from './modules/workspace-modules.js';
+export type { DeclarationHeadingSpec, ModuleHostPolicy, ModuleManifest } from './modules/manifest.js';
+export type {
+  ExternalSkillSource,
+  ExternalSkillLockEntry,
+  ModuleSourceLockEntry,
+  ExternalSourceLockMap,
+  ResolvedExternalSkillEntry,
+} from './modules/external-skills.js';
+export {
+  validateModuleSections,
+  type ModuleSectionValidator,
+  type ModuleValidationContext,
+  type ModuleValidationIssue,
+} from './modules/section-validator.js';
