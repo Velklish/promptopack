@@ -8,7 +8,7 @@ Use Node.js 26 or newer. Download the package, `production-lock.json` and `SHA25
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-npm install --ignore-scripts ./promptopack-0.4.0-rc.1.tgz
+npm install --ignore-scripts ./promptopack-0.4.1.tgz
 ```
 
 The release manifest omits development dependencies and lifecycle commands. The archive includes compiled ESM, TypeScript declarations, the CLI and the bundled rules and question skill. npm fetches the two runtime dependencies, `yaml` and `smol-toml`.

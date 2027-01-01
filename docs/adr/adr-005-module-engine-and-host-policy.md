@@ -17,6 +17,8 @@ Read the workspace catalog from `.agents/workspace.json` and append distinct per
 
 Address a snapshot by repository URL without the `.git` suffix, physical profile and commit. Publish a checked Git tree by renaming a sibling staging directory under an exclusive writer lock. Check the physical tree against Git objects on reuse. A sparse base and a full module can coexist at the same commit.
 
+Separate snapshot integrity from content selection. A repository can contain symbolic links unrelated to the requested skills. Verify the raw target of each tracked link against its Git blob without following it. Only regular files can supply selected content. Restrict write permissions during staging so the caller's creation mask cannot make a new checkout unsafe.
+
 Record canonical URLs with `.git` in the source lock. Store the root subtree as an empty string. Omitting `skills` selects all skills in that subtree; an empty list selects none. During replay, check the remote module tag separately from fetching the locked commits. Only explicit offline replay skips the remote check. Local overrides cannot produce pins for the affected modules.
 
 ## Consequences

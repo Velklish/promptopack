@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -92,8 +93,7 @@ function remoteSha(repo: string, ref: string, policy?: ModuleHostPolicy) {
 const sparse = ['/base.json', '/CHANGELOG.md', '/*/', '!/docs/', '!/cli/', '!/.claude/'];
 type Profile = ModuleSourceLockEntry['profile'];
 
-function safeStat(file: string) {
-  const stat = lstatSync(file);
+function safeStat(file: string, stat = lstatSync(file)) {
   if (
     (!stat.isDirectory() && !(stat.isFile() && stat.nlink === 1)) ||
     realpathSync(file) !== file ||
@@ -103,6 +103,17 @@ function safeStat(file: string) {
   return stat;
 }
 
+// Normalize only a fresh checkout. A writable entry in a published snapshot is a failure.
+function restrictCheckout(file: string) {
+  const stat = lstatSync(file);
+  if (stat.isSymbolicLink()) return;
+  if (!stat.isDirectory() && !(stat.isFile() && stat.nlink === 1)) throw Error(`Unsafe store entry: ${file}`);
+  if (stat.mode & 0o022) chmodSync(file, stat.mode & ~0o022);
+  if (stat.isDirectory()) {
+    for (const name of readdirSync(file)) restrictCheckout(path.join(file, name));
+  }
+}
+
 // Compare the physical files to the commit, not the mutable index or its skip-worktree bits.
 function verify(dir: string, repo: string, sha: string, profile: Profile) {
   const files = new Set<string>();
@@ -110,7 +121,12 @@ function verify(dir: string, repo: string, sha: string, profile: Profile) {
     for (const name of readdirSync(folder)) {
       const file = path.join(folder, name);
       const rel = prefix + name;
-      if (safeStat(file).isDirectory()) walk(file, rel + '/');
+      const stat = lstatSync(file);
+      if (stat.isSymbolicLink()) {
+        if (rel.startsWith('.git/') || (process.getuid && stat.uid !== process.getuid()))
+          throw Error(`Unsafe store entry: ${file}`);
+        files.add(rel);
+      } else if (safeStat(file, stat).isDirectory()) walk(file, rel + '/');
       else if (!rel.startsWith('.git/')) files.add(rel);
     }
   }
@@ -135,14 +151,18 @@ function verify(dir: string, repo: string, sha: string, profile: Profile) {
       (rel.includes('/') ? /^(docs|cli|\.claude)\//.test(rel) : !['base.json', 'CHANGELOG.md'].includes(rel))
     )
       continue;
-    if (!files.delete(rel) || kind !== 'blob' || !['100644', '100755'].includes(mode))
+    if (!files.delete(rel) || kind !== 'blob' || !['100644', '100755', '120000'].includes(mode))
       throw Error(`Invalid snapshot file: ${rel}`);
     const file = path.join(dir, rel);
-    const bytes = readFileSync(file);
+    const stat = lstatSync(file);
+    const link = mode === '120000';
+    if (link && !stat.isSymbolicLink()) throw Error(`Changed snapshot file: ${rel}`);
+    if (!link && !stat.isFile()) throw Error(`Unsafe store entry: ${file}`);
+    const bytes = link ? readlinkSync(file, 'buffer') : readFileSync(file);
     const digest = createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
     if (
       digest !== id ||
-      (process.platform !== 'win32' && Boolean(lstatSync(file).mode & 0o111) !== (mode === '100755'))
+      (!link && process.platform !== 'win32' && Boolean(stat.mode & 0o111) !== (mode === '100755'))
     )
       throw Error(`Changed snapshot file: ${rel}`);
   }
@@ -237,6 +257,7 @@ export function snapshot(
         if (profile === 'base') git(stage, ['sparse-checkout', 'set', '--no-cone', ...sparse]);
         git(stage, ['checkout', '--detach', sha]);
         if (isTag(ref)) git(stage, ['tag', ref, sha]);
+        restrictCheckout(stage);
         verify(stage, repo, sha, profile);
         try {
           renameSync(stage, dir);

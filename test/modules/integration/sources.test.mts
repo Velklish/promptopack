@@ -126,15 +126,101 @@ test('floating resolution is opt-in and latest selects a stable release by numer
   assert.equal(result.externalLock['demo@latest'].moduleSha, stable);
 });
 
-test('an unsafe checkout never appears at the final address or leaves a staging tree', async (t) => {
+test('tracked links outside selected skills are verified as link blobs without following them', async (t) => {
+  const root = realpathSync(scratch(t));
+  const storeDir = path.join(root, 'store');
+  const external = repository(root, 'shared.git');
+  external.put('catalog/guide/SKILL.md', skill('guide'));
+  external.put('catalog/other/SKILL.md', skill('other'));
+  symlinkSync('missing', path.join(external.dir, 'outside'));
+  symlinkSync('guide', path.join(external.dir, 'catalog/alias'));
+  symlinkSync('SKILL.md', path.join(external.dir, 'catalog/other/link'));
+  const ref = external.commit();
+  const source = repository(root, 'module.git');
+  const select = (name: string) => {
+    const externalSkills = [{ repo: external.repo, ref, path: 'catalog', skills: [name] }];
+    source.put('module.json', JSON.stringify({ ...manifest, externalSkills }));
+    return { name: manifest.name, repo: source.repo, ref: source.commit() };
+  };
+  const request = select('guide');
+  const bundle = await resolveModuleBundle(request, { storeDir });
+  assert.deepEqual(
+    bundle.skills.map((s) => s.name),
+    ['guide'],
+  );
+  await assert.rejects(resolveModuleBundle(select('alias'), { storeDir }), /Unsafe skill: alias/);
+  await assert.rejects(resolveModuleBundle(select('other'), { storeDir }), /Unsafe file: link/);
+  const dir = path.resolve(bundle.skills[0].dirAbs, '../..');
+  const replay = () =>
+    resolveModuleBundle(request, { storeDir, externalLock: bundle.externalLock, offlineLocked: true });
+  const metadataLink = path.join(dir, '.git/alias');
+  symlinkSync('HEAD', metadataLink);
+  await assert.rejects(replay(), /Unsafe store entry/);
+  unlinkSync(metadataLink);
+  const link = path.join(dir, 'outside');
+  unlinkSync(link);
+  symlinkSync('changed', link);
+  await assert.rejects(replay(), /Changed snapshot file: outside/);
+  unlinkSync(link);
+  writeFileSync(link, 'missing');
+  await assert.rejects(replay(), /Changed snapshot file: outside/);
+});
+
+test('committed links cannot supply module manifests or declared rules', async (t) => {
+  const root = realpathSync(scratch(t));
+  const storeDir = path.join(root, 'store');
+  const source = repository(root, 'module.git');
+  const run = () =>
+    resolveModuleBundle({ name: manifest.name, repo: source.repo, ref: source.commit() }, { storeDir });
+  source.put('data.json', JSON.stringify(manifest));
+  const file = path.join(source.dir, 'module.json');
+  symlinkSync('data.json', file);
+  await assert.rejects(run(), /Unsafe file: module.json/);
+  unlinkSync(file);
+  source.put('module.json', JSON.stringify({ ...manifest, rules: ['guide.md'] }));
+  source.put('rules/doc.md', 'Example');
+  symlinkSync('doc.md', path.join(source.dir, 'rules/guide.md'));
+  await assert.rejects(run(), /Unsafe file: rules\/guide.md/);
+});
+
+test('a permissive umask cannot publish writable snapshots or change a link target', async (t) => {
+  const root = realpathSync(scratch(t));
+  const storeDir = path.join(root, 'store');
+  const source = repository(root, 'module.git');
+  source.put('module.json', JSON.stringify(manifest));
+  chmodSync(source.put('bin/run', 'example'), 0o755);
+  const target = put(root, 'outside', 'private');
+  chmodSync(target, 0o666);
+  symlinkSync(target, path.join(source.dir, 'link'));
+  const ref = 'v1.0.0';
+  source.commit(ref);
+  const request = { name: manifest.name, repo: source.repo, ref };
+  const previous = process.umask(0o000);
+  try {
+    const { modules } = await resolveModuleBundle(request, { storeDir });
+    const { dir } = modules[0];
+    for (const rel of ['.', '.git', '.git/config', 'module.json', 'bin', 'bin/run']) {
+      assert.equal(lstatSync(path.join(dir, rel)).mode & 0o222, 0o200, rel);
+    }
+    assert.ok(lstatSync(path.join(dir, 'bin/run')).mode & 0o100);
+    assert.equal(lstatSync(target).mode & 0o777, 0o666);
+    await resolveModuleBundle(request, { storeDir });
+  } finally {
+    process.umask(previous);
+  }
+});
+
+test('an unsupported gitlink never appears at the final address or leaves a staging tree', async (t) => {
   const root = realpathSync(scratch(t));
   const source = repository(root, 'unsafe.git');
   source.put('module.json', JSON.stringify(manifest));
-  symlinkSync('module.json', path.join(source.dir, 'alias'));
-  const ref = source.commit();
+  const initial = source.commit();
+  git(source.dir, 'update-index', '--add', '--cacheinfo', `160000,${initial},nested`);
+  git(source.dir, 'commit', '-m', 'Add gitlink');
+  const ref = git(source.dir, 'rev-parse', 'HEAD');
   const storeDir = path.join(root, 'store');
   const request = { name: 'demo', repo: source.repo, ref };
-  await assert.rejects(resolveModuleBundle(request, { storeDir }), /Unsafe store/);
+  await assert.rejects(resolveModuleBundle(request, { storeDir }), /Invalid snapshot file: nested/);
   const files = readdirSync(storeDir, { recursive: true, encoding: 'utf8' });
   assert.ok(!files.some((file) => file.includes(ref) || file.includes('.stage-')));
   rmSync(path.join(storeDir, 'sources'), { recursive: true });
