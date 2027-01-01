@@ -1,6 +1,6 @@
 {
   "name": "promptopack",
-  "version": "0.4.0-rc.1",
+  "version": "0.4.0",
   "description": "Transactional layouts and command hooks for coding assistants",
   "type": "module",
   "author": "Velklish",
