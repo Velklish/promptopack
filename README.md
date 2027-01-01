@@ -40,7 +40,9 @@ console.log(preview.writes, preview.removes);
 await installProject({ ...options, externalLock: preview.externalLock });
 ```
 
-The preview may populate `~/.agents/store` but does not publish to the checkout. By default the installer binds each source under `.agents/modules` and manages Git exclusions in Git checkouts. Set `bindingMode: 'copy'` to publish only native files, or `excludeMode: 'none'` to skip Git exclusions. A declaration takes precedence over workspace defaults. Without a table, `workspaceRoot` and `matchBySignals: true` select at most one enabled module using declared tags, marker files, detected tags and repository groups, in that order. Groups restrict tag matches; ties follow workspace order.
+The preview may populate `~/.agents/store` but does not publish to the checkout. By default the installer binds each source under `.agents/modules` and manages Git exclusions in Git checkouts. Set `bindingMode: 'copy'` to publish only native files, or `excludeMode: 'none'` to skip Git exclusions.
+
+A declaration takes precedence over workspace defaults. Without a table, `workspaceRoot` and `matchBySignals: true` select at most one enabled module using declared tags, marker files, detected tags and repository groups, in that order. Groups restrict tag matches; ties follow workspace order. Inside the workspace, only checkouts under `repos/` participate. Outside it, the installer derives the group path from the checkout's Git origin and skips missing, invalid or disallowed origins.
 
 For bundles without delivery, pass `[{ name, repo, ref }]` to `resolveModuleBundle`. Use a release tag or full commit SHA. Save the returned `externalLock` as JSON and pass it back with `requireLockedExternalSkills: true` to verify module tags and reuse exact commits, including external branches. `offlineLocked: true` requires a warm store and skips the tag check. For development, `localOverrides.modules` maps names to absolute directories and `localOverrides.externalSkills` maps repository URLs ending in `.git` to absolute directories. Overrides cannot be combined with a lock or used with `CI=true`.
 

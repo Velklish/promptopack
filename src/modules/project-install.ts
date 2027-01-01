@@ -6,7 +6,7 @@ import { loadManifest } from '../delivery/manifest.js';
 import { sectionLines } from '../delivery/markdown.js';
 import { prepareWorkspaceLayout } from '../delivery/workspace.js';
 import type { LayoutTarget } from '../layout/adapter.js';
-import { toPosix } from '../layout/fs.js';
+import { isInside, toPosix } from '../layout/fs.js';
 import { collectServers, object } from '../layout/mcp.js';
 import { collectSubagents } from '../layout/subagents.js';
 import {
@@ -16,10 +16,10 @@ import {
   type ResolvedModuleBundle,
 } from './bundle.js';
 import { readModuleDeclaration } from './declaration-table.js';
-import { isName } from './external-skills.js';
-import { readModule, type ModuleManifest } from './manifest.js';
+import { canonicalRepo, isName } from './external-skills.js';
+import { readModule, type ModuleHostPolicy, type ModuleManifest } from './manifest.js';
 import { readModuleSelection } from './selection.js';
-import { readText } from './store.js';
+import { git, readText } from './store.js';
 
 export interface InstallProjectOptions extends ResolveModuleBundleOptions {
   readonly checkoutDir: string;
@@ -53,9 +53,24 @@ function detectedTags(root: string) {
   return tags;
 }
 
+function signalPath(root: string, workspace: string, policy?: ModuleHostPolicy) {
+  if (root === workspace || isInside(workspace, root)) {
+    const relative = toPosix(path.relative(workspace, root));
+    return relative.startsWith('repos/') ? relative.slice('repos/'.length) : null;
+  }
+  if (!isGitCheckout(root)) return null;
+  try {
+    const origin = git(root, ['config', '--local', '--get', 'remote.origin.url']).trim();
+    return new URL(canonicalRepo(origin, policy)).pathname.replace(/^\/+|\.git$/g, '');
+  } catch {
+    return null;
+  }
+}
+
 function signalMatch(root: string, text: string, workspace: string, options: InstallProjectOptions) {
+  const repoPath = signalPath(root, workspace, options.policy);
+  if (!repoPath) return { requests: [], assertCurrent() {} };
   const { modules, revision } = readModuleSelection(workspace, options.policy);
-  const repoPath = toPosix(path.relative(workspace, root)).replace(/^repos\//, '');
   const declared = new Set(
     (options.policy?.tagHeadings ?? ['Tags'])
       .flatMap((title) => sectionLines(text, title) ?? [])
@@ -63,7 +78,7 @@ function signalMatch(root: string, text: string, workspace: string, options: Ins
       .filter((tag) => isName(tag) && tag === tag.toLowerCase()),
   );
   const detected = declared.size ? new Set<string>() : detectedTags(root);
-  function rank({ tags = [], markers = [], gitlabGroups = [] }: NonNullable<ModuleManifest['appliesTo']>) {
+  const rank = ({ tags = [], markers = [], gitlabGroups = [] }: NonNullable<ModuleManifest['appliesTo']>) => {
     const inGroup = gitlabGroups.some((group) => {
       const prefix = group.replace(/\/+$/, '');
       return repoPath === prefix || repoPath.startsWith(prefix + '/');
@@ -74,7 +89,7 @@ function signalMatch(root: string, text: string, workspace: string, options: Ins
     if (scoped && tags.some((tag) => detected.has(tag))) return 3;
     if (!tags.length && inGroup) return 4;
     return Infinity;
-  }
+  };
   let best,
     priority = Infinity;
   for (const item of modules) {
@@ -92,7 +107,10 @@ function signalMatch(root: string, text: string, workspace: string, options: Ins
   return {
     requests: best ? [{ name: best.name, repo: best.repo, ref: best.tag, releaseSha: best.releaseSha }] : [],
     assertCurrent() {
-      if (readModuleSelection(workspace, options.policy).revision !== revision)
+      if (
+        signalPath(root, workspace, options.policy) !== repoPath ||
+        readModuleSelection(workspace, options.policy).revision !== revision
+      )
         throw Error('Stale workspace selection');
     },
   };

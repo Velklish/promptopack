@@ -13,6 +13,8 @@ The [package guide](../../README.md) shows the default workspace flow. The packa
 
 `planLayout` and `applyLayout` support host-defined adapters through `createLayoutAdapterRegistry`. For immutable resource storage, pass a plan and a previously verified physical store identity to `prepareLayoutArtifacts`. Call each result's `assertCurrent()` before binding a snapshot. Mutable settings stay in the checkout.
 
+For remote module sources, each store profile indexes verified snapshots in `refs/<sha256(ref)>.json`. This lets older readers find a cached checkout by ref. Offline replay uses the locked commit and preserves existing ref pointers.
+
 Pass normalized server definitions to `prepareMcp`. The host supplies the CLI prefix, secret prefix, local server policy and any per-reader approvals. Pass client effort labels to `parseModels` or `subagentModels`. Supply module ownership metadata and required skill names through `selection` when preparing a workspace directly. For project declarations, `installProject` resolves modules and supplies their activation metadata. The host chooses which providers to trust.
 
 For project hooks, use `projectHookBatch` to select the workspace receipt location. `verifyWorkspaceHookOwnership` reports conflicts and returns a stale-snapshot check for verified results. `machineHooks` accepts modules with only `name` and `machineHooks`. Each entry names `claude-code`, `codex` or `cursor` in `agent`, plus `owner`, `event`, `command` and optional `matcher` and `timeout`. Owners become `module:owner`. Release and restore lists use these names per agent. A host must verify source provenance and permissions under its account lock, including any platform-specific access checks. The runner rechecks authorization before confirmation.

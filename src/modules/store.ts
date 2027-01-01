@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -15,7 +16,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { entry, statOf } from '../delivery/layout-journal.js';
-import { sha256 } from '../layout/fs.js';
+import { sha256, writeAtomic } from '../layout/fs.js';
 import { isSha, isTag, type ModuleSourceLockEntry } from './external-skills.js';
 import type { ModuleHostPolicy } from './manifest.js';
 
@@ -29,7 +30,7 @@ export function readText(root: string, relative: string) {
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 
-function git(dir: string, args: string[], auth?: Readonly<Record<string, string>>) {
+export function git(dir: string, args: string[], auth?: Readonly<Record<string, string>>) {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     ...auth,
@@ -172,6 +173,23 @@ function withStoreLock<T>(root: string, work: () => T) {
   }
 }
 
+function indexRef(root: string, repo: string, ref: string, sha: string, replay: boolean) {
+  const refs = path.join(root, 'refs');
+  mkdirSync(refs, { recursive: true, mode: 0o700 });
+  const folder = safeStat(refs);
+  if (!folder.isDirectory()) throw Error('Invalid store refs directory');
+  if (process.getuid && (folder.mode & 0o777) !== 0o700) chmodSync(refs, 0o700);
+  const file = path.join(refs, `${sha256(ref)}.json`);
+  const receipt = JSON.stringify({ repo, ref, sha, verified: true }) + '\n';
+  if (statOf(file)) {
+    const stat = safeStat(file);
+    if (!stat.isFile()) throw Error('Invalid store ref receipt');
+    // Replaying an older lock must not move an existing branch pointer backwards.
+    if (replay || ((stat.mode & 0o777) === 0o600 && readFileSync(file, 'utf8') === receipt)) return;
+  }
+  writeAtomic(file, receipt, { mode: 0o600 });
+}
+
 interface SnapshotOptions {
   storeDir?: string;
   policy?: ModuleHostPolicy;
@@ -230,6 +248,8 @@ export function snapshot(
         rmSync(stage, { recursive: true, force: true });
       }
     }
+    if (!repo.startsWith('file:'))
+      indexRef(root, repo, ref, sha, Boolean(options.offlineLocked || (pinned && !checkTag)));
     return { dir, sha };
   });
 }

@@ -146,9 +146,7 @@ test('a late write failure rolls back the binding, rendered skill and exclusion 
   assert.equal(readFileSync(exclude, 'utf8'), before);
 });
 
-test('signals rank declared tags, markers, detections and groups; tags require a group match when scoped', async (t) => {
-  const root = localTest(t);
-  const checkoutDir = path.join(root, 'repos/team/app');
+function signalWorkspace(root: string) {
   const entries = [
     ['wrong', { tags: ['node'], gitlabGroups: ['teams'] }],
     ['disabled', { tags: ['node'] }],
@@ -170,17 +168,52 @@ test('signals rank declared tags, markers, detections and groups; tags require a
     '.agents/workspace.json',
     JSON.stringify({ schemaVersion: 3, modules, overrides: { disabled: false } }),
   );
-  const opts: InstallProjectOptions = {
+  const opts = {
     workspaceRoot: root,
-    checkoutDir,
     matchBySignals: true,
     harnesses: ['codex'],
     dryRun: true,
     localOverrides: {
       modules: Object.fromEntries(modules.map((m) => [m.name, path.join(root, '.agents/modules', m.name)])),
     },
-  };
-  const match = async () => (await installProject(opts)).modules.map((m) => m.name);
+  } satisfies Omit<InstallProjectOptions, 'checkoutDir'>;
+  return async (checkoutDir: string, policy?: ModuleHostPolicy) =>
+    (await installProject({ ...opts, checkoutDir, policy })).modules.map((m) => m.name);
+}
+
+test('only the repos zone accepts workspace signals, even with unscoped tags and markers', async (t) => {
+  const root = localTest(t);
+  const match = signalWorkspace(root);
+  for (const zone of ['external', 'sandbox', 'other']) {
+    const checkout = repository(root, `${zone}/app`);
+    checkout.put('.selected', '');
+    checkout.put('AGENTS.md', '## Tags\nnode\n');
+    git(checkout.dir, 'remote', 'add', 'origin', 'https://example.org/team/app.git');
+    assert.deepEqual(await match(checkout.dir), []);
+  }
+});
+
+test('standalone groups use the local origin and reject missing, invalid and disallowed origins', async (t) => {
+  const root = localTest(t);
+  const match = signalWorkspace(path.join(root, 'workspace'));
+  const checkout = repository(root, 'app');
+  checkout.put('package.json', '{}');
+  const policy = { allowedRepoOrigins: ['https://example.org/'] };
+  assert.deepEqual(await match(checkout.dir, policy), []);
+  for (const origin of ['not-a-url', 'https://other.example/team/app.git']) {
+    git(checkout.dir, 'config', '--local', 'remote.origin.url', origin);
+    assert.deepEqual(await match(checkout.dir, policy), []);
+  }
+  git(checkout.dir, 'config', '--local', 'remote.origin.url', 'https://example.org/team/app.git');
+  assert.deepEqual(await match(checkout.dir, policy), ['first']);
+  assert.deepEqual(await match(checkout.dir), ['first']);
+});
+
+test('signals rank declared tags, markers, detections and groups; tags require a group match when scoped', async (t) => {
+  const root = localTest(t);
+  const checkoutDir = path.join(root, 'repos/team/app');
+  const select = signalWorkspace(root);
+  const match = () => select(checkoutDir);
   const marker = put(checkoutDir, '.selected', '');
   put(checkoutDir, 'package.json', '{}');
   const tags = put(checkoutDir, 'AGENTS.md', '## Tags\n\n- `node`\n');

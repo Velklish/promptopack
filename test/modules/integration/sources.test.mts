@@ -5,6 +5,7 @@ import {
   chmodSync,
   existsSync,
   linkSync,
+  lstatSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -69,6 +70,43 @@ test('one commit has separate full and sparse checkouts, even with concurrent wr
   unlinkSync(file);
   symlinkSync(base.rules[0], file);
   await assert.rejects(resolveModuleBundle(request, { storeDir }), /Unsafe store/);
+});
+
+test('remote snapshots index the verified commit per profile without rewriting it during offline replay', async (t) => {
+  const root = realpathSync(scratch(t));
+  const storeDir = path.join(root, 'store');
+  const source = repository(root, 'fixture.git');
+  source.put('module.json', JSON.stringify(manifest));
+  const ref = 'v1.0.0';
+  const sha = source.commit(ref);
+  const repo = 'https://example.org/demo.git';
+  const request = { name: 'demo', repo, ref };
+  const policy = {
+    resolveGitAuth: () => ({
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: `url.${source.repo}.insteadOf`,
+      GIT_CONFIG_VALUE_0: repo,
+    }),
+  };
+  const { modules, externalLock } = await resolveModuleBundle(request, { storeDir, policy });
+  const refs = path.join(path.dirname(modules[0].dir), 'refs');
+  const file = path.join(refs, hash('sha256', ref) + '.json');
+  const expected = JSON.stringify({ repo, ref, sha, verified: true }) + '\n';
+  assert.equal(readFileSync(file, 'utf8'), expected);
+  if (process.getuid) {
+    assert.equal(lstatSync(refs).mode & 0o777, 0o700);
+    assert.equal(lstatSync(file).mode & 0o777, 0o600);
+  }
+  const inode = lstatSync(file).ino;
+  const offline = { storeDir, externalLock, offlineLocked: true };
+  await resolveModuleBundle(request, offline);
+  assert.equal(lstatSync(file).ino, inode);
+  unlinkSync(file);
+  await resolveModuleBundle(request, offline);
+  assert.equal(readFileSync(file, 'utf8'), expected);
+  rmSync(refs, { recursive: true });
+  symlinkSync(source.dir, refs, 'dir');
+  await assert.rejects(resolveModuleBundle(request, offline), /Unsafe store/);
 });
 
 test('floating resolution is opt-in and latest selects a stable release by numeric version', async (t) => {
@@ -258,6 +296,18 @@ test('local overrides select both trees, enforce path and text safety and never 
   unlinkSync(extra);
   unlinkSync(file);
   await assert.rejects(run(), /SKILL.md/);
-  process.env.CI = 'true';
-  await assert.rejects(run(), /forbidden in CI/);
+});
+
+test('CI rejects local overrides before accessing any sources', async () => {
+  const previous = process.env.CI;
+  try {
+    process.env.CI = 'true';
+    await assert.rejects(
+      resolveModuleBundle([], { localOverrides: { modules: { demo: process.cwd() } } }),
+      /forbidden in CI/,
+    );
+  } finally {
+    if (previous === undefined) delete process.env.CI;
+    else process.env.CI = previous;
+  }
 });
